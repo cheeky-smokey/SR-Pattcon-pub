@@ -95,6 +95,8 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
       <button data-cmd="r" class="run">右行き →</button>
       <button id="btnAuto">自動往復</button>
       <button data-cmd="s" class="danger">停止</button>
+      <button data-cmd="home" title="走行を止め、電源投入直後と同じ待機に戻す（キャリッジは右端、OCD = L、ONP・ON1 = H、OPC = L）。段の記録は残す（1117）">右端に戻す（リセット）</button>
+      <button data-cmd="home L" title="走行を止め、電源投入直後と同じ待機でキャリッジを左端に置く（OCD = L、ONP・ON1 = H、OPC = L。次のパスは右行き）。段の記録は残す（1205）">左端に置く（リセット）</button>
       <div class="speedbox">
         <label class="f" for="speed"><span>速度</span></label>
         <input id="speed" type="range" min="10" max="2000" step="10" value="150">
@@ -117,7 +119,7 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
     <h2>選針された段（上が最新・左が L 側）</h2>
     <div id="fabricWrap"><canvas id="fabric"></canvas></div>
     <div class="stats" id="stats">まだ段がありません</div>
-    <p class="note">段の上の縦線は基準目。赤 = 区間内のカーソル、橙 = 区間の中央（区間内にカーソルがないとき）。区間の外のカーソルは無視する。</p>
+    <p class="note">斜線の目は出口側のポイントカムの針（右行きは区間の右端、左行きは左端。キャリッジがポイントカムを L にするので選針しない）。読んだ INS は「選針の遅れ」の目数だけ手前（進行方向の後ろ）の針の選針として記録する（既定 1 = EC1。EC1 は入口側の針の 1 クロック後から選針を出す。0 は 1117 までと同じで、読んだクロックの針）。段の上の縦線は基準目。赤 = 区間内のカーソル、橙 = 区間の中央（区間内にカーソルがないとき）。区間の外のカーソルは無視する。左行きのカーソルパルスはカーソルの針から遅れて出る（実機 46 目）ので、その目数を戻した目を使う。</p>
     <div class="row" style="margin-top:8px">
       <button data-cmd="clear">段をクリア</button>
       <button data-cmd="hist 64">本機の履歴を再送</button>
@@ -151,9 +153,10 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
       <div class="row" style="margin-top:6px">
         <label class="f"><span>選針先行</span><input id="offset" type="number" min="-60" max="60" value="0"> 目</label>
         <label class="f"><span>OCD 遅れ</span><input id="dirlag" type="number" min="0" max="20" value="0"> ONP</label>
+        <label class="f"><span>左行きのカーソル遅れ</span><input id="on1lag" type="number" min="0" max="120" value="46"> 目</label>
       </div>
       <div class="row" style="margin-top:8px"><button id="btnPos">適用</button></div>
-      <p class="note">編み針は最大 240 本（L120〜L1・R1〜R120）。ポイントカムは 2 個か 4 個（3・4 は両方入れるか両方空欄）、カーソルは 1 つか 2 つ（空欄 = なし）。どれも順不問で、本機が針番号順に並べて 1-2 番目の間を OPC 区間 1、3-4 番目の間を区間 2 にする。選針先行 = OPC 区間が基準位置より進行方向へ何目先にあるか。OCD 遅れ = 動き始めてから OCD が切り替わるまでの ONP 数。どちらもロジアナで数えて合わせてください。</p>
+      <p class="note">編み針は最大 240 本（L120〜L1・R1〜R120）。ポイントカムは 2 個か 4 個（3・4 は両方入れるか両方空欄）、カーソルは 1 つか 2 つ（空欄 = なし）。どれも順不問で、本機が針番号順に並べて 1-2 番目の間を OPC 区間 1、3-4 番目の間を区間 2 にする。選針先行 = OPC 区間が基準位置より進行方向へ何目先にあるか。OCD 遅れ = 動き始めてから OCD が切り替わるまでの ONP 数。どちらもロジアナで数えて合わせてください。左行きのカーソル遅れ = 左行きでカーソルパルスがカーソルの針から何目遅れて出るか（ロジアナで 46 目）。OPC は入口側のポイントカムの針から出口側の 1 つ手前まで H になる。</p>
     </section>
 
     <section class="card">
@@ -161,11 +164,13 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
       <div class="row">
         <label class="f"><span>INS 読取</span>
           <select id="sample"><option value="fall">ONP ↓ で読む</option><option value="rise">次の ONP ↑ 直前</option></select></label>
+        <label class="f"><span>選針の遅れ 左行き</span>
+          <select id="sellagL" title="左行きで、読んだ INS を何目手前（進行方向の後ろ）の針の選針として記録するか（負 = 先行。1118c）"><option value="-4">4 目先（先行）</option><option value="-3">3 目先（先行）</option><option value="-2">2 目先（先行）</option><option value="-1">1 目先（先行・EC1）</option><option value="0">0（読んだ目）</option><option value="1">1 目手前（遅れ）</option><option value="2">2 目手前（遅れ）</option><option value="3">3 目手前（遅れ）</option><option value="4">4 目手前（遅れ）</option></select></label>
+        <label class="f"><span>選針の遅れ 右行き</span>
+          <select id="sellagR" title="右行きで、読んだ INS を何目手前（進行方向の後ろ）の針の選針として記録するか（負 = 先行。1118c）"><option value="-4">4 目先（先行）</option><option value="-3">3 目先（先行）</option><option value="-2">2 目先（先行）</option><option value="-1">1 目先（先行）</option><option value="0">0（読んだ目・EC1）</option><option value="1">1 目手前（遅れ）</option><option value="2">2 目手前（遅れ）</option><option value="3">3 目手前（遅れ）</option><option value="4">4 目手前（遅れ）</option></select></label>
       </div>
-      <div class="row" style="margin-top:6px"><label class="ck"><input id="on1edge" type="checkbox" checked> スタート・反転時の ON1 L パルス</label></div>
-      <div class="row" style="margin-top:4px"><label class="ck"><input id="opcimp" type="checkbox" checked> 最初の編み出しの OPC パルス</label></div>
       <div class="row" style="margin-top:8px">
-        <button data-cmd="init" class="run">編み出しからやり直す</button>
+        <button data-cmd="init" class="run">最初からやり直す</button>
         <button data-cmd="save">本機に保存</button><button data-cmd="default">既定に戻す</button>
       </div>
       <details>
@@ -197,8 +202,8 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
 "use strict";
 // ---------------------------------------------------------------- 状態
 const S = {
-  cfg: { sps: 150, l: 90, r: 149, l2: -1, r2: -1, on1: 120, on1b: -1, margin: 12, offset: 0, dirlag: 0, sample: "fall",
-         on1e: 1, opcimp: 1, ocd: 0, on1a: 0, opc: 1, ins: 0, side: "R" },
+  cfg: { sps: 150, l: 90, r: 149, l2: -1, r2: -1, on1: 120, on1b: -1, margin: 12, offset: 0, dirlag: 0, on1lag: 46, sellagL: -1, sellagR: 0, sample: "fall",
+         ocd: 0, on1a: 0, opc: 1, ins: 0, side: "R" },
   rows: [],            // {n, dir, l, r, l1, r1, l2, r2, sel, chg, opcp, on1p, k2c, setup, lat, sv, hv, bits}
   waves: [],           // {n, dir, from, k, d}
   pass: null,          // {dir, from, to, sps, t0}
@@ -218,7 +223,8 @@ function parseNeedle(s) {
   return null;
 }
 // 旧キー (本機 0924 以前: HOK / CCP / KSL / ND1 / DOB の名前) → 新キー (1017: OCD / ONP / OPC / ON1 / INS)
-const KEY_ALIAS = { nd1: "on1", nd1b: "on1b", nd1e: "on1e", kimp: "opcimp", hok: "ocd", nd1a: "on1a", ksl: "opc", dob: "ins", kslp: "opcp", nd1p: "on1p" };
+// (1102: スタート・反転の ON1 パルスと編み出しの OPC パルスの設定 on1e / opcimp は廃止。古い本機が送っても読まない)
+const KEY_ALIAS = { nd1: "on1", nd1b: "on1b", hok: "ocd", nd1a: "on1a", ksl: "opc", dob: "ins", kslp: "opcp", nd1p: "on1p" };
 function kv(line) {
   const o = {};
   for (const t of line.split(" ").slice(1)) {
@@ -259,8 +265,13 @@ function onLine(line) {
   const o = kv(line);
   if (tag === "@CFG") {
     const c = S.cfg;
-    for (const k of ["sps", "l", "r", "l2", "r2", "on1", "on1b", "margin", "offset", "dirlag", "on1e", "opcimp", "ocd", "on1a", "opc", "ins"])
+    for (const k of ["sps", "l", "r", "l2", "r2", "on1", "on1b", "margin", "offset", "dirlag", "on1lag", "ocd", "on1a", "opc", "ins"])
       if (o[k] !== undefined) c[k] = +o[k];
+    // 選針の遅れ: 1118b は向きごと (sellagl / sellagr)、1118 は両方の向きで同じ sellag、
+    // 1117 までの本機は sellag がなく、読んだクロックの針に記録する (= 0)
+    const sl0 = o.sellag !== undefined ? +o.sellag : 0;
+    c.sellagL = o.sellagl !== undefined ? +o.sellagl : sl0;
+    c.sellagR = o.sellagr !== undefined ? +o.sellagr : sl0;
     c.sample = o.sample; c.side = o.side;
     if (!S.pass) S.carPos = restPos();
     syncControls(); drawWave();
@@ -295,7 +306,8 @@ function onLine(line) {
 }
 function spanL() { const c = S.cfg; return c.l2 >= 0 ? Math.min(c.l, c.l2) : c.l; }
 function spanR() { const c = S.cfg; return c.l2 >= 0 ? Math.max(c.r, c.r2) : c.r; }
-const restPos = () => { const o = Math.abs(S.cfg.offset); return S.cfg.side === "R" ? spanR() + S.cfg.margin + o : spanL() - S.cfg.margin - o; };
+const selLagMax = (c) => Math.max(Math.abs(c.sellagL || 0), Math.abs(c.sellagR || 0));   // 走行範囲は sellag の絶対値の大きいほうで広げる (1118b、1118c)
+const restPos = () => { const o = Math.abs(S.cfg.offset) + selLagMax(S.cfg); return S.cfg.side === "R" ? spanR() + S.cfg.margin + o : spanL() - S.cfg.margin - o; };
 
 // ---------------------------------------------------------------- 送信
 function send(cmd) {
@@ -351,43 +363,52 @@ function setRunning() {
 class DemoSim {
   constructor(onLine) {
     this.out = onLine;
-    this.c = { sps: 150, l: 90, r: 149, l2: -1, r2: -1, on1: 120, on1b: -1, margin: 12, offset: 0, dirlag: 0, sample: "fall",
-               on1e: 1, opcimp: 1, ocd: 0, on1a: 0, opc: 1, ins: 0, pause: 400, side: "R" };
-    this.n = 0; this.timer = null; this.autoLeft = 0; this.autoInf = false; this.running = false; this.impPending = true;
+    this.c = { sps: 150, l: 90, r: 149, l2: -1, r2: -1, on1: 120, on1b: -1, margin: 12, offset: 0, dirlag: 0, on1lag: 46, sellagL: -1, sellagR: 0, sample: "fall",
+               ocd: 0, on1a: 0, opc: 1, ins: 0, pause: 400, side: "R" };
+    this.n = 0; this.timer = null; this.autoLeft = 0; this.autoInf = false; this.running = false;
     this.motif = ["000010000","000111000","001101100","011000110","110010011","011000110","001101100","000111000"];
   }
   emitCfg() {
     const c = this.c;
-    this.out(`@CFG ver=demo sps=${c.sps} l=${c.l} r=${c.r} l2=${c.l2} r2=${c.r2} on1=${c.on1} on1b=${c.on1b} margin=${c.margin} offset=${c.offset} sample=${c.sample} duty=50 pause=${c.pause} lead=2000 on1e=${c.on1e} opcimp=${c.opcimp} dirlag=${c.dirlag} ocd=${c.ocd} on1a=${c.on1a} opc=${c.opc} ins=${c.ins} ws=50 wh=10 mat=-1 side=${c.side}`);
+    this.out(`@CFG ver=demo sps=${c.sps} l=${c.l} r=${c.r} l2=${c.l2} r2=${c.r2} on1=${c.on1} on1b=${c.on1b} margin=${c.margin} offset=${c.offset} sample=${c.sample} duty=50 pause=${c.pause} lead=2000 dirlag=${c.dirlag} on1lag=${c.on1lag} sellagl=${c.sellagL} sellagr=${c.sellagR} ocd=${c.ocd} on1a=${c.on1a} opc=${c.opc} ins=${c.ins} ws=50 wh=10 mat=-1 side=${c.side}`);
   }
   pass(dir) {
     const c = this.c, win = (p) => (p >= c.l && p <= c.r) || (c.l2 >= 0 && p >= c.l2 && p <= c.r2);
-    const L = c.l2 >= 0 ? Math.min(c.l, c.l2) : c.l, R = c.l2 >= 0 ? Math.max(c.r, c.r2) : c.r, o = Math.abs(c.offset);
-    const from = dir > 0 ? L - c.margin - o : R + c.margin + o, to = dir > 0 ? R + c.margin + o : L - c.margin - o;
-    const imp = c.opcimp && this.impPending; this.impPending = false;
+    const L = c.l2 >= 0 ? Math.min(c.l, c.l2) : c.l, R = c.l2 >= 0 ? Math.max(c.r, c.r2) : c.r, o = Math.abs(c.offset) + selLagMax(c);   // 遅れて来る INS も読めるまで走る (1118。1118b は大きいほうの sellag)
+    const from = dir > 0 ? L - c.margin - o : R + c.margin + o;
+    // 左行きは遅れて出るカーソルパルス (カーソル − on1lag) まで走る (1102b)
+    const to = dir > 0 ? R + c.margin + o : Math.min(L - c.margin - o, ...[c.on1, c.on1b].filter((x) => x >= 0).map((x) => x - c.on1lag));
     const n = ++this.n;
     this.running = true;
-    this.out(`@PASS n=${n} dir=${dir > 0 ? "R" : "L"} from=${from} to=${to} sps=${c.sps} l=${c.l} r=${c.r} l2=${c.l2} r2=${c.r2} on1=${c.on1} on1b=${c.on1b} imp=${imp ? 1 : 0}`);
+    this.out(`@PASS n=${n} dir=${dir > 0 ? "R" : "L"} from=${from} to=${to} sps=${c.sps} l=${c.l} r=${c.r} l2=${c.l2} r2=${c.r2} on1=${c.on1} on1b=${c.on1b}`);
     // 信号を 1 目ずつ作る
     const M = this.motif, h = M.length, w = M[0].length, oldOcd = this.ocdLevel ?? (c.ocd ? 1 : 0);
     const newOcd = dir > 0 ? c.ocd : 1 - c.ocd;
     let d = "", sel = 0, chg = 0, opcp = 0, on1p = 0, opcFirst = -1, cur = -1, prevK = 0, prevN = 0, prevD = 1;
     const curs = [], winOf = (p) => (p >= c.l && p <= c.r ? 1 : c.l2 >= 0 && p >= c.l2 && p <= c.r2 ? 2 : 0);
+    // OPC は入口側のポイントカムの針から出口側の 1 つ手前まで H (出口 = 右行きは区間の右端、左行きは左端。1102b)
+    const opcOn = (p) => { const w = winOf(p); if (!w) return false; return p !== (dir > 0 ? (w === 1 ? c.r : c.r2) : (w === 1 ? c.l : c.l2)); };
+    // カーソルパルスは右行きならカーソルの針、左行きならカーソルの針 − on1lag で出る (1102b)
+    const pulseAt = (x) => (dir > 0 ? x : x - c.on1lag);
     const bits = {};
     const steps = Math.abs(to - from) + 1;
     for (let k = 0; k < steps; k++) {
-      const pos = from + dir * k, edge = k === c.dirlag, sp = pos + dir * c.offset;
+      const pos = from + dir * k, sp = pos + dir * c.offset;
       const ocd = k >= c.dirlag ? newOcd : oldOcd;
-      const isCur = pos === c.on1 || (c.on1b >= 0 && pos === c.on1b);
-      const kOn = win(sp) || (edge && imp), nOn = isCur || (edge && c.on1e);
-      if (isCur) curs.push({ s: sp, w: winOf(sp) });
+      const isCur = pos === pulseAt(c.on1) || (c.on1b >= 0 && pos === pulseAt(c.on1b));
+      const kOn = opcOn(sp), nOn = isCur;
+      // 基準目に使う目: 右行きは選針位置、左行きは遅れを足し戻した目 (= 右行きでパルスが出る目)
+      if (isCur) { const s = dir > 0 ? sp : pos + c.on1lag + c.offset; curs.push({ s, w: winOf(s) }); }
       if (kOn && !prevK) opcp++; if (nOn && !prevN) on1p++; prevK = kOn; prevN = nOn;
-      if (win(sp) && opcFirst < 0) opcFirst = k;
+      if (kOn && opcFirst < 0) opcFirst = k;
       if (isCur && cur < 0) cur = k;
+      // 模擬コントローラは EC1 と同じく、OPC が H の間だけ sellag 目手前 (負なら先) の針の柄をこのクロックで出す。
+      // 本機と同じく、OPC が H のクロックだけ読み、その針の選針として記録する (1118c)
+      const lag = dir > 0 ? c.sellagR : c.sellagL, rn = sp - dir * lag;
       let insH = 1;
-      if (win(sp)) {
-        const b = M[(h - 1) - ((n - 1) % h)][((sp - c.l) % w + w) % w] === "1";
-        bits[sp] = b; if (b) sel++;
+      if (kOn) {
+        const b = M[(h - 1) - ((n - 1) % h)][((rn - c.l) % w + w) % w] === "1";
+        bits[rn] = b; if (b) sel++;
         insH = b ? c.ins : 1 - c.ins;
       }
       if (insH !== prevD) chg++; prevD = insH;
@@ -396,20 +417,26 @@ class DemoSim {
     }
     this.ocdLevel = newOcd;
     let bs = "";
-    for (let i = L; i <= R; i++) bs += !win(i) ? "-" : bits[i] ? "1" : "0";
+    // 記録するクロック (i + 向き × sellag) で OPC が H でない目は読まないので "_" (1117、1118c)。
+    // sellag 0 なら出口側のポイントカムの針、−1 なら入口側のポイントカムの針
+    const lagR = dir > 0 ? c.sellagR : c.sellagL;
+    for (let i = L; i <= R; i++) bs += !win(i) ? "-" : !opcOn(i + dir * lagR) ? "_" : bits[i] ? "1" : "0";
     const k2c = opcFirst >= 0 && cur >= 0 ? cur - opcFirst : 9999;
-    // 基準目: 区間内で最初のカーソル、なければ区間の中央。区間外は無視
+    // 基準目: 区間内で最初のカーソル、なければ区間の中央。区間外は無視。
+    // 左行きは遅れを足し戻した目を右行きの走行順 (針番号の小さい順) に並べて同じ規則で使う (1102b)
+    const refCurs = dir > 0 ? curs : [...curs].sort((x, y) => x.s - y.s);
     let used = 0;
     const refs = [[c.l, c.r], [c.l2, c.r2]].map(([a, b], w) => {
       if (a < 0) return "-";
-      const hit = curs.find((x) => x.w === w + 1);
+      const hit = refCurs.find((x) => x.w === w + 1);
       if (hit) { used++; return "c" + hit.s; }
       return "m" + (a + b) / 2;
     });
+    const ign = curs.length - used;
     const ms = steps * 1000 / c.sps + 2;
     this.timer = setTimeout(() => {
       this.out(`#${String(n).padStart(4, "0")} ${dir > 0 ? "->R" : "L<-"}  ${needleName(L)}..${needleName(R)}  選針 ${sel}  OPC ${opcp}回 ON1 ${on1p}回`);
-      this.out(`@ROW n=${n} dir=${dir > 0 ? "R" : "L"} l=${L} r=${R} l1=${c.l} r1=${c.r} l2=${c.l2} r2=${c.r2} sel=${sel} chg=${chg} opcp=${opcp} on1p=${on1p} k2c=${k2c} ref1=${refs[0]} ref2=${refs[1]} ign=${curs.length - used} setup=3300 lat=18 sv=0 hv=0 bits=${bs}`);
+      this.out(`@ROW n=${n} dir=${dir > 0 ? "R" : "L"} l=${L} r=${R} l1=${c.l} r1=${c.r} l2=${c.l2} r2=${c.r2} sel=${sel} chg=${chg} opcp=${opcp} on1p=${on1p} k2c=${k2c} ref1=${refs[0]} ref2=${refs[1]} ign=${ign} setup=3300 lat=18 sv=0 hv=0 bits=${bs}`);
       this.out(`@WAVE n=${n} dir=${dir > 0 ? "R" : "L"} from=${from} k=${steps} d=${d}`);
       c.side = dir > 0 ? "R" : "L";
       this.running = false;
@@ -421,6 +448,21 @@ class DemoSim {
   write(s) {
     const a = s.trim().split(/\s+/), c = this.c, k = (a[0] || "").toLowerCase();
     if (k === "s") { clearTimeout(this.timer); if (this.running) { this.out(`@ABORT n=${this.n}`); this.n--; } this.running = false; this.autoInf = false; this.out(`@IDLE side=${c.side}`); return; }
+    // home・init は走行中でも受け付け、電源投入直後と同じ待機に戻す: 右端 (home L・init L は左端。1205)、OCD = 右行きのレベル、
+    // ONP・ON1 = H、OPC = L (1117)
+    if (k === "home" || k === "init") {
+      const at = (a[1] || "R").toUpperCase()[0];
+      if (at !== "R" && at !== "L") { this.out(`${k} [R|L]`); return; }
+      clearTimeout(this.timer);
+      if (this.running) { this.out(`@ABORT n=${this.n}`); this.n--; }
+      this.running = false; this.autoInf = false; this.autoLeft = 0;
+      c.side = at; this.ocdLevel = c.ocd;
+      if (k === "init") { this.n = 0; this.out("@CLEAR"); }
+      const end = at === "L" ? "左端" : "右端";
+      this.out(`${k === "init" ? "最初からやり直します" : at === "L" ? "左端に置きました" : "右端に戻しました"} (キャリッジは${end}、OCD = ${c.ocd ? "H" : "L"}、ONP と ON1 は H、OPC は L)`);
+      this.out(`@IDLE side=${at}`);
+      return;
+    }
     if (this.running) { this.out("走行中です (s で停止)"); return; }
     const nd = (x) => parseNeedle(x), num = (x, lo, hi, dv) => { const v = parseInt(x, 10); return isNaN(v) ? dv : Math.max(lo, Math.min(hi, v)); };
     switch (k) {
@@ -428,7 +470,6 @@ class DemoSim {
       case "r": this.pass(1); break;
       case "l": this.pass(-1); break;
       case "a": this.autoInf = !a[1] || +a[1] === 0; this.autoLeft = +a[1] || 0; this.pass(c.side === "R" ? -1 : 1); break;
-      case "init": this.n = 0; this.impPending = true; this.out("@CLEAR"); break;
       case "speed": c.sps = num(a[1], 1, 2000, 150); this.emitCfg(); break;
       case "cam": case "cam2": {
         if (k === "cam2" && a[1] === "off") { c.l2 = -1; c.r2 = -1; this.emitCfg(); break; }
@@ -443,8 +484,10 @@ class DemoSim {
       case "margin": c.margin = num(a[1], 1, 60, c.margin); this.emitCfg(); break;
       case "offset": c.offset = num(a[1], -60, 60, 0); this.emitCfg(); break;
       case "dirlag": c.dirlag = num(a[1], 0, 20, 0); this.emitCfg(); break;
-      case "on1edge": case "nd1edge": c.on1e = +a[1] ? 1 : 0; this.emitCfg(); break;
-      case "opcimp": case "kslimp": c.opcimp = +a[1] ? 1 : 0; this.emitCfg(); break;
+      case "on1lag": c.on1lag = num(a[1], 0, 120, 46); this.emitCfg(); break;
+      case "sellag": { const v = num(a[1], -4, 4, -1); c.sellagL = v; c.sellagR = a[2] !== undefined ? num(a[2], -4, 4, v) : v; this.emitCfg(); break; }
+      case "on1edge": case "nd1edge": case "opcimp": case "kslimp":
+        this.out("このコマンドは廃止しました (キャリッジはスタート・反転・編み出しのパルスを出しません)"); break;
       case "sample": c.sample = a[1] === "rise" ? "rise" : "fall"; this.emitCfg(); break;
       case "pol": { const key = { ocd: "ocd", on1: "on1a", opc: "opc", ins: "ins", hok: "ocd", nd1: "on1a", ksl: "opc", dob: "ins" }[(a[1] || "").toLowerCase()]; if (key) c[key] = +a[2] ? 1 : 0; this.emitCfg(); break; }
       case "clear": this.n = 0; this.out("@CLEAR"); break;
@@ -678,8 +721,15 @@ function drawFabric() {
     for (let i = r.l; i <= r.r; i++) {
       const b = r.bits[i - r.l];
       if (b === "-") continue;                               // OPC 区間外
+      const cx = gut + (i - lo) * cell, cw = cell - (cell > 4 ? 1 : 0);
+      if (b === "_") {                                       // 出口側のポイントカムの針 (読まない。1117): 枠と斜線
+        g.strokeStyle = css("--muted"); g.lineWidth = 1;
+        g.strokeRect(cx + 0.5, y + 0.5, cw - 1, cw - 1);
+        g.beginPath(); g.moveTo(cx + 0.5, y + cw - 0.5); g.lineTo(cx + cw - 0.5, y + 0.5); g.stroke();
+        continue;
+      }
       g.fillStyle = b === "1" ? selC : unC;
-      g.fillRect(gut + (i - lo) * cell, y, cell - (cell > 4 ? 1 : 0), cell - (cell > 4 ? 1 : 0));
+      g.fillRect(cx, y, cw, cw);
     }
     for (const code of [r.ref1, r.ref2]) {                   // 基準目
       const q = refOf(code);
@@ -709,8 +759,7 @@ function syncControls() {
   const c = S.cfg;
   $("speed").value = c.sps; $("speedN").value = c.sps;
   writePlacement(camList(), curList());
-  $("margin").value = c.margin; $("offset").value = c.offset; $("dirlag").value = c.dirlag; $("sample").value = c.sample;
-  $("on1edge").checked = !!c.on1e; $("opcimp").checked = !!c.opcimp;
+  $("margin").value = c.margin; $("offset").value = c.offset; $("dirlag").value = c.dirlag; $("on1lag").value = c.on1lag ?? 46; $("sample").value = c.sample; $("sellagL").value = c.sellagL ?? 0; $("sellagR").value = c.sellagR ?? 0;
   $("pol-ocd").value = c.ocd; $("pol-on1").value = c.on1a; $("pol-opc").value = c.opc; $("pol-ins").value = c.ins;
 }
 document.querySelectorAll("button[data-cmd]").forEach((b) => b.addEventListener("click", () => send(b.dataset.cmd)));
@@ -721,17 +770,16 @@ $("speed").addEventListener("input", () => { $("speedN").value = $("speed").valu
 $("speed").addEventListener("change", () => send("speed " + $("speed").value));
 $("speedN").addEventListener("change", () => { $("speed").value = $("speedN").value; send("speed " + $("speedN").value); });
 $("sample").addEventListener("change", () => send("sample " + $("sample").value));
-$("on1edge").addEventListener("change", (e) => send("on1edge " + (e.target.checked ? 1 : 0)));
-$("opcimp").addEventListener("change", (e) => send("opcimp " + (e.target.checked ? 1 : 0)));
+for (const id of ["sellagL", "sellagR"]) $(id).addEventListener("change", () => send(`sellag ${$("sellagL").value} ${$("sellagR").value}`));   // 1118b
 $("waveN").addEventListener("change", drawWave);
 for (const k of ["ocd", "on1", "opc", "ins"]) $("pol-" + k).addEventListener("change", (e) => send(`pol ${k} ${e.target.value}`));
 $("btnPos").addEventListener("click", () => {
   // ポイントカムもカーソルも順不問 (本機が並べ替える)。同じ針に 2 つは置けない
+  // 入力欄は先に読む (デモは cam / on1 にすぐ @CFG を返し、入力欄を今の設定で書き戻すため。1102b)
+  const extra = [["margin", $("margin").value], ["offset", $("offset").value], ["dirlag", $("dirlag").value], ["on1lag", $("on1lag").value]];
   if (!applyPlacement(readPlacement())) return;
   if (!S.link) return;
-  send(`margin ${$("margin").value}`);
-  send(`offset ${$("offset").value}`);
-  send(`dirlag ${$("dirlag").value}`);
+  for (const [k, v] of extra) send(`${k} ${v}`);
 });
 // 3・4 / カーソル 2 の追加・外す (追加は右側の空いた針に置き、すぐ反映する)
 $("btnPc34").addEventListener("click", () => {

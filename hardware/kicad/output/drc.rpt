@@ -1,0 +1,13 @@
+** Drc report for SR-Pattcon-IF/SR-Pattcon-IF.kicad_pcb **
+** Created on 2026-11-19 14:27:31 **
+
+** Found 1 DRC violations **
+[lib_footprint_issues]: The current configuration does not include the library 'Connector_JST'.
+    Local override; Severity: warning
+    @(133.5000 mm, 57.4000 mm): Footprint J2
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

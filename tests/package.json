@@ -1,0 +1,12 @@
+{
+  "name": "sr-pattcon-tests",
+  "private": true,
+  "description": "SRパタコン・M5キャリコン・キャリッジシミュレータの回帰試験 (tests/README.md)",
+  "scripts": {
+    "test": "bash run_all.sh"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1",
+    "ws": "^8.18.0"
+  }
+}

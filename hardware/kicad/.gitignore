@@ -1,0 +1,8 @@
+*.kicad_prl
+*-backups/
+fp-info-cache
+_autosave-*
+*.lck
+\#auto_saved_files\#
+# 発注用のガーバー・PDF・画像はリポジトリに入れる（ルートの .gitignore の output/ を打ち消す）
+!output/
