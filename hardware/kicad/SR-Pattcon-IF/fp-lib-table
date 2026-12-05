@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "SR-Pattcon-IF")(type "KiCad")(uri "${KIPRJMOD}/SR-Pattcon-IF.pretty")(options "")(descr "SR-Pattcon project footprints"))
+)

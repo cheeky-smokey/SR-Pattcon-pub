@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 830" width="1000" height="830" font-family="'Noto Sans CJK JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <g id="gnd">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#666" stroke-width="1.5"/>
+      <line x1="-8" y1="6" x2="8" y2="6" stroke="#666" stroke-width="1.5"/>
+      <line x1="-5" y1="10" x2="5" y2="10" stroke="#666" stroke-width="1.5"/>
+      <line x1="-2" y1="14" x2="2" y2="14" stroke="#666" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <rect width="1000" height="830" fill="#fff"/>
+
+  <text x="500" y="30" text-anchor="middle" font-size="18" font-weight="bold">インタフェース基板の配線（秋月 AE-LCNV4-MOSFET（BSS138）× 2）</text>
+  <text x="500" y="52" text-anchor="middle" fill="#444">LV 側 = 3.3 V（M5）／ HV 側 = 5 V（キャリッジ）。モジュールは各チャネルの LV・HV を 10 kΩ でプルアップ済み</text>
+
+  <text x="190" y="84" text-anchor="middle" font-weight="bold">M5 の記号　M5-Bus（番号）　Core2 / CoreS3</text>
+  <text x="820" y="84" text-anchor="middle" font-weight="bold">XH 8 ピン（ピン · ケーブル色 · キャリッジ）</text>
+
+  <!-- モジュール 1（入力） -->
+  <text x="500" y="100" text-anchor="middle" font-weight="bold">モジュール 1（入力）</text>
+  <rect x="420" y="108" width="160" height="212" rx="6" fill="#f4f6fa" stroke="#334" stroke-width="1.5"/>
+  <g font-size="12">
+    <text x="428" y="136">LV</text><text x="428" y="172">LV1</text><text x="428" y="208">LV2</text><text x="428" y="244">LV3</text><text x="428" y="280">LV4</text><text x="428" y="312">GND</text>
+    <text x="572" y="136" text-anchor="end">HV</text><text x="572" y="172" text-anchor="end">HV1</text><text x="572" y="208" text-anchor="end">HV2</text><text x="572" y="244" text-anchor="end">HV3</text><text x="572" y="280" text-anchor="end">HV4</text><text x="572" y="312" text-anchor="end">GND</text>
+  </g>
+
+  <!-- モジュール 2（出力） -->
+  <text x="500" y="372" text-anchor="middle" font-weight="bold">モジュール 2（出力）</text>
+  <rect x="420" y="380" width="160" height="212" rx="6" fill="#f4f6fa" stroke="#334" stroke-width="1.5"/>
+  <g font-size="12">
+    <text x="428" y="408">LV</text><text x="428" y="444">LV1</text><text x="428" y="480" fill="#999">LV2</text><text x="428" y="516" fill="#999">LV3</text><text x="428" y="552" fill="#999">LV4</text><text x="428" y="584">GND</text>
+    <text x="572" y="408" text-anchor="end">HV</text><text x="572" y="444" text-anchor="end">HV1</text><text x="572" y="480" text-anchor="end" fill="#999">HV2</text><text x="572" y="516" text-anchor="end" fill="#999">HV3</text><text x="572" y="552" text-anchor="end" fill="#999">HV4</text><text x="572" y="584" text-anchor="end">GND</text>
+  </g>
+  <text x="310" y="516" text-anchor="end" fill="#999">LV2〜LV4・HV2〜HV4 は未使用（開放）</text>
+
+  <!-- 電源ピン -->
+  <g stroke="#c33" stroke-width="2">
+    <line x1="350" y1="132" x2="420" y2="132"/><line x1="580" y1="132" x2="650" y2="132"/>
+    <line x1="350" y1="404" x2="420" y2="404"/><line x1="580" y1="404" x2="650" y2="404"/>
+  </g>
+  <g fill="#c33">
+    <text x="342" y="136" text-anchor="end">3V3（M5-Bus 12）</text><text x="658" y="136">5 V（M5-Bus 28）</text>
+    <text x="342" y="408" text-anchor="end">3V3（M5-Bus 12）</text><text x="658" y="408">5 V（M5-Bus 28）</text>
+  </g>
+  <g stroke="#666" stroke-width="2">
+    <line x1="380" y1="308" x2="420" y2="308"/><line x1="580" y1="308" x2="620" y2="308"/>
+    <line x1="380" y1="580" x2="420" y2="580"/><line x1="580" y1="580" x2="620" y2="580"/>
+  </g>
+  <use href="#gnd" x="380" y="308"/><use href="#gnd" x="620" y="308"/><use href="#gnd" x="380" y="580"/><use href="#gnd" x="620" y="580"/>
+
+  <!-- 信号: M5 側 -->
+  <g stroke="#222" stroke-width="2">
+    <line x1="320" y1="168" x2="420" y2="168" marker-start="url(#arr)"/>
+    <line x1="320" y1="204" x2="420" y2="204" marker-start="url(#arr)"/>
+    <line x1="320" y1="240" x2="420" y2="240" marker-start="url(#arr)"/>
+    <line x1="320" y1="276" x2="420" y2="276" marker-start="url(#arr)"/>
+    <line x1="320" y1="440" x2="418" y2="440" marker-end="url(#arr)"/>
+  </g>
+  <text x="310" y="172" text-anchor="end"><tspan font-weight="bold">INP</tspan> 針パルス　15（L16）　G13 / G18</text>
+  <text x="310" y="208" text-anchor="end"><tspan font-weight="bold">ICD</tspan> 向き　10（R10）　G26 / G9</text>
+  <text x="310" y="244" text-anchor="end"><tspan font-weight="bold">IN1</tspan> カーソル　4（R4）　G36 / G8</text>
+  <text x="310" y="280" text-anchor="end"><tspan font-weight="bold">IPC</tspan> 選針区間　20（R20）　G33 / G1</text>
+  <text x="310" y="444" text-anchor="end"><tspan font-weight="bold">ONS</tspan> 選針（出力）　16（R16）　G14 / G17</text>
+
+  <!-- 信号: XH 側 -->
+  <g stroke="#222" stroke-width="2">
+    <line x1="582" y1="168" x2="700" y2="168" marker-start="url(#arr)"/>
+    <line x1="582" y1="204" x2="700" y2="204" marker-start="url(#arr)"/>
+    <line x1="582" y1="240" x2="700" y2="240" marker-start="url(#arr)"/>
+    <line x1="582" y1="276" x2="700" y2="276" marker-start="url(#arr)"/>
+    <line x1="580" y1="440" x2="698" y2="440" marker-end="url(#arr)"/>
+  </g>
+  <g stroke="#333" stroke-width="1">
+    <rect x="708" y="160" width="16" height="16" fill="#2a6fdb"/>
+    <rect x="708" y="196" width="16" height="16" fill="#111"/>
+    <rect x="708" y="232" width="16" height="16" fill="#d22"/>
+    <rect x="708" y="268" width="16" height="16" fill="#999"/>
+    <rect x="708" y="432" width="16" height="16" fill="#8b4a1c"/>
+  </g>
+  <text x="732" y="172"><tspan font-weight="bold">XH4</tspan> · 青 · ONP（DIN4）</text>
+  <text x="732" y="208"><tspan font-weight="bold">XH5</tspan> · 黒 · OCD（DIN5）</text>
+  <text x="732" y="244"><tspan font-weight="bold">XH6</tspan> · 赤 · ON1（DIN1）</text>
+  <text x="732" y="280"><tspan font-weight="bold">XH7</tspan> · 灰 · OPC（DIN2）</text>
+  <text x="500" y="336" text-anchor="middle" font-size="11" fill="#555">チャネル 1〜4 は XH4〜7 の順（rev.61）</text>
+  <text x="732" y="444"><tspan font-weight="bold">XH8</tspan> · 茶 · INS（DIN3）</text>
+
+  <!-- 電源と XH コネクタ -->
+  <line x1="30" y1="626" x2="970" y2="626" stroke="#ccc"/>
+  <text x="40" y="652" font-weight="bold">電源</text>
+  <rect x="40" y="664" width="110" height="46" rx="5" fill="#fff7e6" stroke="#b80" stroke-width="1.5"/>
+  <text x="95" y="684" text-anchor="middle">AC アダプター</text><text x="95" y="702" text-anchor="middle" font-weight="bold">DC 9 V</text>
+  <line x1="150" y1="687" x2="178" y2="687" stroke="#222" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="180" y="664" width="150" height="46" rx="5" fill="#eef2fb" stroke="#346" stroke-width="1.5"/>
+  <text x="255" y="684" text-anchor="middle">M5STACK-M132</text><text x="255" y="702" text-anchor="middle" font-weight="bold">HPWR 9 V・5 V</text>
+  <line x1="330" y1="687" x2="358" y2="687" stroke="#222" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="360" y="664" width="180" height="46" rx="5" fill="#eef7ee" stroke="#383" stroke-width="1.5"/>
+  <text x="450" y="684" text-anchor="middle">DC-DC（DROK 200548）</text><text x="450" y="702" text-anchor="middle" font-weight="bold">6.0 V → F1 0.8 A</text>
+  <g font-size="12" fill="#333">
+    <text x="40" y="732">9 V: M132 → M5-Bus HPWR（25・27・29）→ DC-DC → F1 → XH3</text>
+    <text x="40" y="750">5 V: M132 → M5-Bus 28 → XH1・モジュールの HV</text>
+    <text x="40" y="768">3.3 V: M5-Bus 12 → モジュールの LV。GND は共通</text>
+  </g>
+
+  <text x="736" y="652" text-anchor="middle" font-weight="bold">XH 8 ピン（左から 1〜8 ピン）</text>
+  <g stroke="#333" stroke-width="1">
+    <rect x="560" y="664" width="44" height="30" fill="#fff"/>
+    <rect x="604" y="664" width="44" height="30" fill="#2e9e44"/>
+    <rect x="648" y="664" width="44" height="30" fill="#f2c500"/>
+    <rect x="692" y="664" width="44" height="30" fill="#2a6fdb"/>
+    <rect x="736" y="664" width="44" height="30" fill="#111"/>
+    <rect x="780" y="664" width="44" height="30" fill="#d22"/>
+    <rect x="824" y="664" width="44" height="30" fill="#999"/>
+    <rect x="868" y="664" width="44" height="30" fill="#8b4a1c"/>
+  </g>
+  <g text-anchor="middle" font-weight="bold">
+    <text x="582" y="684">1</text><text x="626" y="684" fill="#fff">2</text><text x="670" y="684">3</text><text x="714" y="684" fill="#fff">4</text>
+    <text x="758" y="684" fill="#fff">5</text><text x="802" y="684" fill="#fff">6</text><text x="846" y="684" fill="#fff">7</text><text x="890" y="684" fill="#fff">8</text>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="582" y="712">5 V</text><text x="626" y="712">GND</text><text x="670" y="712">6 V</text><text x="714" y="712">ONP</text>
+    <text x="758" y="712">OCD</text><text x="802" y="712">ON1</text><text x="846" y="712">OPC</text><text x="890" y="712">INS</text>
+  </g>
+  <g text-anchor="middle" font-size="11" fill="#555">
+    <text x="582" y="728">白</text><text x="626" y="728">緑</text><text x="670" y="728">黄</text><text x="714" y="728">青</text>
+    <text x="758" y="728">黒</text><text x="802" y="728">赤</text><text x="846" y="728">灰</text><text x="890" y="728">茶</text>
+  </g>
+  <text x="736" y="748" text-anchor="middle" font-size="11" fill="#555">1 = 5 V（M5-Bus 28）、2 = GND（共通）、3 = 6.0 V（選針ソレノイド）</text>
+
+  <g font-size="12">
+    <text x="40" y="796" fill="#b22">ソレノイド電源: 基板の DROK 200548 で HPWR の 9 V から 6.0 V を作り、F1（0.8 A）を通して XH3 → DIN6 へ（約 0.9 A の見込み。出力を測ってからつなぐ）。</text>
+    <text x="40" y="814" fill="#333">矢印は信号の向き。M5 の内部プルは使わない（ファームの IN_PULL_ENABLE = false）。Core2 の G36 に外付けのプルダウンを付けない。</text>
+  </g>
+</svg>

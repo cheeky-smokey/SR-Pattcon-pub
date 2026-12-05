@@ -1,0 +1,56 @@
+# 回帰試験: アプリ・M5キャリコン・キャリッジシミュレータを PC 上でつないで選針を確かめる (tests/README.md)
+name: 回帰試験
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "firmware/**"
+      - "tools/SRCarriageSim_viewer.html"
+      - "tests/**"
+      - ".github/workflows/regression.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "firmware/**"
+      - "tools/SRCarriageSim_viewer.html"
+      - "tests/**"
+      - ".github/workflows/regression.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: 依存を入れる
+        working-directory: tests
+        run: npm ci --no-audit --no-fund
+
+      - name: 回帰試験
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: bash tests/run_all.sh
+
+      - name: ログと画面を保存
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-logs
+          path: |
+            tests/build/*.log
+            tests/build/*.png
+            tests/build/*_build.txt
+          retention-days: 30

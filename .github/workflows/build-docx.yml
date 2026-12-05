@@ -1,0 +1,45 @@
+# 仕様書の md から Word 版を作り、Actions の成果物（Artifacts）としてダウンロードできるようにする
+name: 仕様書の Word 版を作る
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**.md"
+      - "docs/media/**"
+      - "docs/reference.docx"
+      - "tools/build_docx.sh"
+      - ".github/workflows/build-docx.yml"
+  pull_request:
+    paths:
+      - "docs/**.md"
+      - "docs/media/**"
+      - "docs/reference.docx"
+      - "tools/build_docx.sh"
+      - ".github/workflows/build-docx.yml"
+  workflow_dispatch: {}   # Actions の画面から手動でも実行できる
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: pandoc を入れる
+        run: |
+          curl -sSL -o pandoc.deb https://github.com/jgm/pandoc/releases/download/3.1.3/pandoc-3.1.3-1-amd64.deb
+          sudo dpkg -i pandoc.deb
+          pandoc --version | head -1
+
+      - name: Word 版を作る
+        run: tools/build_docx.sh build/docs
+
+      - name: 成果物として保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: spec-docx
+          path: build/docs/*.docx
+          retention-days: 90

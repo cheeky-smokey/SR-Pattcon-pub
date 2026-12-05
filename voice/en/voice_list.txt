@@ -1,0 +1,36 @@
+SD カードの /voice/en フォルダに置く英語の音声ガイド（16kHz・16bit・モノラル WAV）
+M5キャリコンの表示言語を英語にしたときに鳴らす（ないときはブザー音）。番号は日本語の /voice と同じ。
+声: Kokoro-82M（am_michael）。読み上げソフトで作成（tools/make_voice_en.py）
+ライセンス: Kokoro-82M のモデルと声は Apache-2.0。クレジットの記載は任意（例: Voice: Kokoro-82M）。
+読み: SR-Pattcon は「S R Pattcon」と読ませている。
+
+番号.wav  内容
+01.wav  Place the carriage at the right end and move it to the left for calibration.  (4.3秒)
+02.wav  Place the carriage at the left end and move it to the right for calibration.  (4.3秒)
+03.wav  Bring it back to the right to finish calibration.  (2.6秒)
+04.wav  Bring it back to the left to finish calibration.  (2.5秒)
+05.wav  Calibration is complete. Start sending the pattern in SR-Pattcon.  (4.5秒)
+06.wav  The point cams and the cursor do not match. Please calibrate again.  (4.3秒)
+07.wav  The carriage is moving the wrong way.  (2.1秒)
+08.wav  The cursor was not found.  (1.7秒)
+09.wav  The point cams were not found.  (1.9秒)
+10.wav  Starting to knit. Move the carriage to the left.  (3.0秒)
+11.wav  Starting to knit. Move the carriage to the right.  (2.9秒)
+12.wav  Pattern sending has stopped.  (1.6秒)
+13.wav  No pattern data has arrived. This row will be knit plain.  (3.8秒)
+14.wav  The carriage reversed in the middle of the row. The same row will be knit again.  (4.7秒)
+15.wav  The needle position is off. Please calibrate again.  (3.3秒)
+16.wav  Please calibrate first.  (1.5秒)
+17.wav  Left.  (0.7秒)
+18.wav  Right.  (0.7秒)
+19.wav  Connected to SR-Pattcon.  (1.8秒)
+20.wav  Point cam 3 is not used.  (1.9秒)
+21.wav  There are two or more cursors.  (1.9秒)
+22.wav  The knitting machine controller has started.  (2.4秒)
+23.wav  Disconnected from SR-Pattcon. Waiting for SR-Pattcon to connect.  (4.9秒)
+24.wav  The connection to SR-Pattcon was lost. Please reconnect from SR-Pattcon.  (5.4秒)
+25.wav  Pattern sending is paused.  (1.6秒)
+26.wav  Pattern sending resumes.  (1.6秒)
+27.wav  Re-knitting has reached the original row. You can resume.  (3.5秒)
+28.wav  Re-knitting starts at the right end. Move the carriage to the right end.  (4.1秒)
+29.wav  Re-knitting starts at the left end. Move the carriage to the left end.  (4.1秒)
