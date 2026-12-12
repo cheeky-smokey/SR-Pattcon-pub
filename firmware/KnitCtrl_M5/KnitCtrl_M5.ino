@@ -12,22 +12,27 @@
  *  対象機種: M5Stack Core2 と CoreS3 (CoreS3 Lite / CoreS3 SE を含む)。StackChan (K151。本体は CoreS3) の
  *    ボディに載せたままでも CoreS3 と同じに動く (rev.55)。
  *    M5Stack Tab5 (ESP32-P4、1280×720 のタッチ画面) にも対応する (rev.68)。起動時に機種を見て、Tab5 なら大きな画面と
- *    タッチの操作 (上段の左にキャリッジのアニメーションか方向表示 (T5_CARRIAGE_ANIM)、右に段・パス・状態、中段に横いっぱいの
+ *    タッチの操作 (上段の左にキャリッジの表示 (止まっていれば端、動いていれば中央と矢印。rev.71) か方向表示 (T5_CARRIAGE_ANIM)、右に段・パス・状態、中段に横いっぱいの
  *    パターン、右端と下段に画面のボタン)、
  *    Core2・CoreS3 なら従来の 320×240 の表示とボタンにする (g_ui)。キャリッジは背面の M5-Bus の同じ位置につなぐ
- *    (ONS G6・INP G7・ICD G52・IN1 G17・IPC G4。config.h の PINS_TAB5)。Tab5 は M5-Bus の 5V を本体から出す (TAB5_EXT5V_OUT)。
+ *    (ONS G6・INP G7・ICD G52・IN1 G17・IPC G4。config.h の PINS_TAB5)。M5-Bus の 5V は Tab5 も M5STACK-M132 から受け、本体からは出さない (TAB5_EXT5V_OUT = false)。
  *  本体での一時停止と編み直し (rev.68): 編み込み中に本体で「停止」すると次の段から選針せず (平編み)、SRパタコンから
  *    先読みで届いたパスと ACK はそのまま待たせる (SRパタコンの送信も止まる)。一時停止の間に、ほどいた段まで戻す段を選ぶと
  *    (画面に出ている編み終えた段まで)、本体が覚えている選針 (履歴 g_eng.hist) でその段から元の段まで編み直す (ACK は返さない)。
  *    元の段まで来ると一時停止に戻り、「再開」でSRパタコンからのパスの選針を続ける。Tab5 は画面のボタンとパターンの段に
  *    触れて、Core2・CoreS3 は USB シリアルの pause / resume / rewind <段> / rewind cancel で操作する。STATUS [11] の
  *    bit3 = 一時停止中、bit4 = 編み直し中。
+ *    編み直しの端は決めない (rev.74): 戻す段を決めたら音声 36「キャリッジをポイントカムの外に置いて、編み直してください。」で
+ *    案内し、キャリッジを左右どちらへ動かしても、その向きで編み直す (rev.72・73 は「編直し位置」で右側 / 左側を選べた)。
  *  空通しの結果の保持 (rev.69): ポイントカムとカーソルの位置は、SRパタコンとの接続を解除する (BYE のあとの切断・本体の
  *    A+C／Tab5 の「切断」) まで覚えておく (releaseCal)。つないでいる間に空通しを押すとやり直す。ストップしても消さず、
  *    スタートし直しても空通しを求めない。送信していない間 (ストップのあと・空通し完了の待機・一時停止中) は位置ずれ
  *    (警告 4・音声 15「空通しをやり直してください」) を知らせない。BYE なしの切断 (ネットワーク・応答が 10 分途絶えた) は
  *    解除ではないので消さない。
  *  Tab5 のパターン (rev.69): 最新の段 (次に編む段) をいちばん上にして、編み終えた段を下へ流す (config.h の T5_PAT_NEWEST_TOP)。
+ *  キャリッジの表示 (rev.71): Tab5 はキャリッジの絵を、止まっていればいる側の端、動いていれば中央に置き、向きは矢印で出す (位置の
+ *    アニメーションはしない)。STATUS [3] (今の動き) は、割り込みが新しいトラバースを始めた直後も動いているとして出す (carMoving)。
+ *    rev.70 までは動き出しの瞬間に「いる側」が行き先の端へ変わって動きが 0 のことがあり、SRパタコンと Tab5 でキャリッジが左右へ飛んでいた。
  *  キャリッジの信号の名前 (rev.43、2026-10-17 に改めた。カッコ内は旧称。O = キャリッジから出る / I = キャリッジへ入る):
  *    OCD = キャリッジ方向 (旧 HOK)、ONP = 編み針カウント (旧 CCP)、OPC = ポイントカム有効区間 (旧 KSL)、
  *    ON1 = カーソル (旧 ND1)、INS = 選針 (旧 DOB)
@@ -103,8 +108,11 @@
  *  空通し (仕様書 6.9.3): SRパタコンの「空通し」(または本体の A ボタン) で始める。
  *    始める前にキャリッジの接続を確かめ、確かめられなければ「接続確認を無視して空通しするか」を尋ねる
  *    (本体: A = 無視して空通し / B = やめる。アプリ: CALIB に NAK 5 を返し、ダイアログで選んでもらう。rev.53)。
- *    開始側 (右端 / 左端) は SRパタコンで選ぶ (本体の B ボタンでも切り替え、NVS に保存)。
- *    右端からなら 左へ → 右へ の往復。LCD と音声でキャリッジの置き場所と動かす向きを案内する。
+ *    開始側は指定しない (rev.74): キャリッジをポイントカムの外に置いて、左右どちらへ動かしてもよく、最初に動かした向きが往路
+ *    (右端からなら 左へ → 右へ の往復)。往路でポイントカムを一度も通らずに向きが変わったら、その動きは数えず新しい向きで往路を
+ *    やり直す (端に置いたキャリッジは ICD が数目遅れて切り替わるため)。不一致なら音声 06 でもう一度空通しを頼むだけ。
+ *    rev.73 までは開始側を SRパタコン・本体の B・Tab5 の「空通し位置」で選び (NVS に保存)、その向きに動かすのを待っていた。
+ *    LCD と音声で置き場所 (音声 35) と、往路のあと戻す向きを案内する。
  *    ・往復それぞれで、IPC の変化 (= ポイントカム) とカーソル (IN1) を INP で数える。
  *      INP のカウントは走り始めの位置で変わるので、カーソルを 0 とした相対値で扱う。
  *    ・カーソルの IN1 パルスは、右へ動くときはカーソルの針で、左へ動くときはカーソルの針から 46 目
@@ -174,12 +182,16 @@
  *      (前回読んだ内容と違えば) NVS の接続先は消して wifi.cnf を使う = 最後に設定したほうが有効。
  *    ・接続を 5 回試しても繋がらなければ設定ポータル (候補が 2 つなら交互に試す)。
  *      ポータルを 5分放置すると再起動して接続を再試行する。
+ *    ・1 回は最長 12 秒待つ。SSID が見つからない・パスワードが違うなど、繋がらない理由が届いたら待たずに次へ進み、
+ *      理由を LCD と設定ポータル (LCD・設定ページ) に出す (rev.75)。
+ *    ・ホスト名の既定は機種ごと: Core2 = knit-m5-core2 / CoreS3 = knit-m5-core3 / Tab5 = knit-m5-tab5 (rev.75。
+ *      rev.74 までは全機種 knit-m5。保存したホスト名が knit-m5 のままなら機種の既定にする)。
  *    ・手動でポータル: 起動時に A ボタン押したまま / 動作中に C ボタン 2秒 / シリアルで "setup"。
  *    ポータル: 本体が AP「KnitCtrl-XXXX」になり、LCD にパスワードと QR コードを出す。
  *      スマホ/PC で接続すると設定ページが開く (開かなければ http://192.168.4.1)。
  *      一覧から SSID を選び、パスワードとホスト名を入れて保存 → NVS に保存して再起動・接続する。
  *
- *  本体のボタン: A = 空通しを始める / B = 空通しの開始側 (右端⇔左端) / C 長押し = WiFi 設定ポータル /
+ *  本体のボタン: A = 空通しを始める / B = 使わない (rev.73 までは空通しの開始側) / C 長押し = WiFi 設定ポータル /
  *    A と C の同時長押し = SRパタコンとのリンクを切る (切断要求 [85] を送り「SRパタコン接続待ち」にする。rev.37)。
  *    A は離したときに働く (C と同時に押したときは働かない)。
  *    「SRパタコン接続待ち」の画面では B = 音声の音量を下げる / C = 音量を上げる (C は短く押して離したとき。
@@ -241,6 +253,9 @@ struct SdWifi {
 // 接続候補
 struct WifiCand { const char* ssid; const char* pass; const char* src; };
 
+// WiFi の接続に失敗した理由の分類 (rev.75。LCD と設定ポータルに出す)
+enum WifiFail : uint8_t { WF_NONE, WF_NO_AP, WF_SECURITY, WF_AUTH, WF_TIMEOUT, WF_OTHER };
+
 // 割り込みと共有する値の写し (表示と STATUS 用)
 struct Snap {
   uint8_t ph, err, warn, nwin, pc3, ncam, ok;
@@ -256,7 +271,7 @@ struct Snap {
   uint8_t hold, rep, bound, bRep;  // 一時停止 / 編み直し中 / 選針している / それが編み直しのパス (rev.68)
   uint32_t histN, repPos, repEnd;  // 履歴のパスの数 / 編み直すパス / 元の段 (rev.68)
   uint8_t bcno;                    // 選針しているパスの色番号 (Tab5 のキャリッジの色)
-  int8_t  repNeed;                 // 編み直しで次に編むパスの向き (−1 = 左へ / +1 = 右へ / 0 = 編み直していない・不明。rev.70)
+  uint8_t repWait;                 // 編み直しの最初のパスを待っている (キャリッジをポイントカムの外から左右どちらへ動かしてもよい。rev.74)
 };
 
 // ==== CARRIAGE ENGINE BEGIN ==================================================
@@ -304,16 +319,17 @@ namespace ce {
 
 // 段階 (STATUS [1])。PH_EVAL は割り込みが記録を終えて loop の判定待ち (外には復路として見せる)
 enum : uint8_t { PH_UNCAL = 0, PH_PLACE = 1, PH_OUT = 2, PH_BACK = 3, PH_READY = 4, PH_KNIT = 5, PH_EVAL = 6 };
-// 空通しの不一致の理由 (STATUS [6] のビット)
+// 空通しの不一致の理由 (STATUS [6] のビット)。E_WRONG_DIR (逆向きに動かした) は開始側をなくした rev.74 から出さない
 enum : uint8_t { E_NO_CURSOR = 1, E_MULTI_CURSOR = 2, E_NO_CAM = 4, E_CAM_COUNT = 8,
                  E_TOO_MANY = 16, E_OFF = 32, E_WRONG_DIR = 64, E_OVERFLOW = 128 };
 // 編成中の警告 (STATUS [7] のビット)
-enum : uint8_t { W_NODATA = 1, W_PARTIAL = 2, W_SYNC = 4, W_REPDIR = 8 };   // 8: 編み直しで向きが違うので選針しなかった (rev.70)
-// 割り込み → loop のイベント
+enum : uint8_t { W_NODATA = 1, W_PARTIAL = 2, W_SYNC = 4 };   // rev.70・71 の 8 (編み直しで向きが違う) は rev.72 で廃止
+// 割り込み → loop のイベント (EV_WRONG_DIR は rev.74 から出さない)
 enum : uint8_t { EV_NONE = 0, EV_OUT_START, EV_WRONG_DIR, EV_BACK_START, EV_CAL_END,
                  EV_TRAV, EV_BIND, EV_NODATA, EV_DONE, EV_DONE_HALF, EV_PARTIAL, EV_SYNC,
                  EV_BIND_REP, EV_REP_DONE, EV_REP_END,     // 編み直し: 履歴のパスで選針を始めた / 編み終えた / 元の段まで戻った (rev.68)
-                 EV_REP_DIR };                             // 編み直し: パスを編んだ向きと違うので選針しなかった (arg = パスの向き。rev.70)
+                 EV_REP_MOVE,                              // (rev.72・73 の編み直し側の端へ移すトラバース。rev.74 から出さない)
+                 EV_RETRAV };                              // 区間の外で止まってから同じ向きに動き出した: 新しいパスとして扱う (arg = 向き。rev.73)
 
 struct Edge  { int16_t cnt; uint8_t rise; };   // cnt: ↑ は最初の H の目 / ↓ は最初の L の目
 struct PassRec {
@@ -366,12 +382,12 @@ struct Engine {
   int16_t uCurDiff    = 32767;       // 空通しの判定: U で検知したカーソル (遅れを引いた値) − 仮のカーソル (32767 = U にカーソルなし)
   uint8_t refEC1      = 1;   // 1 = 基準目を EC1 と同じに区間ごとに決める (rev.64) / 0 = いつもカーソルの針 (rev.63 まで)
   uint8_t centerRight = 1;   // 区間の中央が 2 本の針の間のとき 1 = 右の針 / 0 = 左の針を目1 にする (rev.64。実機未確認)
-  uint8_t repDirChk   = 1;   // 1 = 編み直しでパスを編んだ向きと違うトラバースでは選針しない (REWIND_DIR_CHECK。rev.70)
 
   // ---- 状態 ----
   volatile uint8_t phase = PH_UNCAL;
-  int8_t  expectDir = -1;    // 空通しの往路の向き
-  uint8_t startSide = 0;     // 0 = 右端から / 1 = 左端から
+  /* 空通しの往路の向き (−1 = 左へ = 右端から / +1 = 右へ = 左端から / 0 = まだ決まっていない)。rev.74 から開始側は指定せず、
+     キャリッジを置いて最初に動かした向きを往路にする (placeStep)。rev.73 までは開始側 (startSide) から決めていた */
+  int8_t  expectDir = 0;
   uint8_t err = 0, warn = 0;
   Cal     cal;
   PassRec rec[2];            // [0] 往路 / [1] 復路
@@ -381,13 +397,17 @@ struct Engine {
   int16_t k = 0;             // このトラバースで数えた目 (最初の INP = 0)
   uint8_t ipcPrev = 0, segOpen = 0;
   uint8_t ipcHist = 0;       // IPC の履歴 (bit n = n クロック前のレベル。bit0 = 今。遅れて選針する針の IPC を見る。rev.66)
-  int16_t riseAt = 0, wrongCnt = 0;
+  int16_t riseAt = 0;
 
   // 編成
   uint8_t anchored = 0, eIdx = 0, svA = 0, svE = 0;
   int16_t j = 0, svJ = 0, q = 0;
   uint8_t bound = 0, done = 0, tried = 0, seen = 0, syncSaid = 0, inWin = 0;
   uint8_t skipNext = 0, noBind = 0;   // 途中で折り返した直後のトラバースは選針しない (区間の中から出発するため)
+  /* 区間の外 (進む向きのポイントカムをすべて過ぎた先) まで出たか / そのあと止まったか (rev.73)。キャリッジをリリースして数えずに
+     (INP なしで) 反対側へ移し、また同じ向きに編むと、ICD が変わらないので同じトラバースが続いて見え、位置がずれて
+     (警告 4・音声 15) そのパスも選針しなかった。区間の外で止まったあと同じ向きに動き出したら、新しいトラバースにする */
+  uint8_t past = 0, restartPending = 0;
   /* 先読みキュー (rev.65): 受け取ったパスを届いた順に積む FIFO。先頭 slot[qHead] が次に編む (編んでいる) パスで、
      編み終えたら (縦2倍は 2 回目) 取り除いて ACK を返す。途中で折り返したときと縦2倍の 1 回目は先頭に残す。
      割り込みは先頭だけを読み、loop は末尾へだけ書くので、満杯 (QUEUE_LEN) でなければぶつからない。
@@ -408,6 +428,9 @@ struct Engine {
   uint32_t histN = 0;                  // これまでに覚えたパスの数 (次に覚えるパスの番号。hist[番号 % histCap])
   uint8_t  hold = 0, rep = 0;
   uint32_t repPos = 0, repEnd = 0;
+  /* 編み直しの最初のパスをまだ編み終えていない (rev.72)。編み直しはいつもキャリッジが進む向きで編む (rev.74。rev.72・73 は
+     編み直し側 repFirst = 右側 / 左側を決めると、その端へ移すトラバースを選針しなかった) */
+  uint8_t  repNew = 0;
   uint8_t  armNp = 1, armSess = 0;     // arm で積むパスに付ける パス数・MODE_ENTER の通し番号
   uint16_t travDone = 0;     // 編み終えたトラバースの数 (編み込み開始から)
   uint8_t ons = 0;           // 選針出力 (1 = 選針)
@@ -426,7 +449,9 @@ struct Engine {
   CE_ISR void step(uint8_t icdH, uint8_t ipcH, uint8_t in1) {
     inpTotal++;
     int8_t d = icdH ? -1 : 1;
-    if (d != dir) beginTrav(d, ipcH); else if (k < 30000) k++;
+    if (d != dir) beginTrav(d, ipcH);
+    else if (restartPending) { beginTrav(d, ipcH); push(EV_RETRAV, d); }   // 区間の外で止まってから同じ向き (rev.73)
+    else if (k < 30000) k++;
     ipcHist = (uint8_t)((ipcHist << 1) | (ipcH ? 1 : 0));
     uint8_t cur = in1 ? 1 : 0;                 // カーソル (走り始めでも数える。rev.51)
     uint8_t ph = phase;
@@ -442,8 +467,12 @@ struct Engine {
     dir = d; lastDir = d; k = 0; ipcPrev = ipcH; segOpen = ipcH;
     ipcHist = ipcH ? 0xFF : 0;                 // 走り始めより前の針は今の IPC とみなす (区間の中から出発したら noBind)
     anchored = 0; eIdx = 0; done = 0; tried = 0; seen = 0; syncSaid = 0; inWin = 0;
-    noBind = skipNext; skipNext = 0;
+    noBind = skipNext; skipNext = 0; past = 0; restartPending = 0;
     uint8_t ph = phase;
+    /* 往路でポイントカム (IPC の変化) を一度も通らずに向きが変わった: その動きは往路に数えず、新しい向きで往路をやり直す (rev.74)。
+       端に置いたキャリッジは、ICD が端へ寄せたときの向きのまま動き出し、数目遅れて切り替わる (dirlag)。開始側を指定しないので、
+       その数目を往路、本当の往路を復路と数えると毎回不一致になる。動かし始めのガタつきもここで捨てる */
+    if (ph == PH_OUT && rec[0].ne == 0) { beginOut(d); return; }
     if (ph == PH_OUT)       { phase = PH_BACK; startRec(1, d); push(EV_BACK_START, d); }
     else if (ph == PH_BACK) { phase = PH_EVAL; push(EV_CAL_END, 0); }
     else if (ph == PH_READY || ph == PH_KNIT) push(EV_TRAV, d);
@@ -461,14 +490,16 @@ struct Engine {
     r.dir = d; r.n = 0; r.ne = 0; r.nc = 0; r.ovf = 0; r.curOvf = 0;
   }
 
+  /* キャリッジを置いて動かし始めた = 往路の始まり。最初に動いた向きを往路にする (rev.74。左右どちらの端からでもよい)。
+     rev.73 までは指定した開始側の向きだけを待ち、逆向きに WRONG_DIR_N 目動くと「向きが違う」(E_WRONG_DIR) にしていた */
   CE_ISR void placeStep(int8_t d, uint8_t ipcH) {
-    if (d == expectDir) {                      // 指示した向きに動き出した = 往路の始まり
-      k = 0; ipcPrev = ipcH; segOpen = ipcH; wrongCnt = 0;
-      // 前の空通しの復路の記録も消す (STATUS のカーソル検知に古い値を出さない)
-      phase = PH_OUT; startRec(0, d); startRec(1, (int8_t)-d); rec[0].n = 1; push(EV_OUT_START, d);
-    } else if (wrongCnt < 1000) {
-      if (++wrongCnt == WRONG_DIR_N) { err = E_WRONG_DIR; push(EV_WRONG_DIR, d); }
-    }
+    k = 0; ipcPrev = ipcH; segOpen = ipcH;
+    beginOut(d);
+  }
+  // 往路の記録を d の向きで始める (やり直しも)。前の空通しの復路の記録も消す (STATUS のカーソル検知に古い値を出さない)
+  CE_ISR void beginOut(int8_t d) {
+    expectDir = d;
+    phase = PH_OUT; startRec(0, d); startRec(1, (int8_t)-d); rec[0].n = 1; push(EV_OUT_START, d);
   }
 
   CE_ISR void addEdge(PassRec& r, int16_t cnt, uint8_t rise) {
@@ -552,11 +583,10 @@ struct Engine {
   CE_ISR void bind() {
     if (rep) {                                 // 編み直し: 履歴の repPos のパスで選針する (rev.68)
       if (histHas(repPos)) {
-        RowSlot* h = &hist[repPos % histCap];
-        /* パスを編んだ向きと違う (キャリッジがパスの始まりと反対側の端にいた): このトラバースは選針せず、パスは残す。
-           反対側の端へ移すだけの移動で 1 パス使ってしまい、以後の段が 1 パスずつずれるのを防ぐ (rev.70) */
-        if (repDirChk && h->tdir && h->tdir != dir) { warn |= W_REPDIR; push(EV_REP_DIR, h->tdir); return; }
-        bs = h; bRep = 1; bound = 1; seen = 0; warn &= (uint8_t)~W_REPDIR; push(EV_BIND_REP, (int16_t)bs->row);
+        /* キャリッジが進む向きで編む (パスを前に編んだ向きと違ってもよい。選針は向きによらない。rev.72)。rev.74 から端は決めない
+           (rev.72・73 は編み直し側を右側 / 左側にすると、その端へ移すトラバースは選針しなかった。rev.70・71 はパスを編んだ向きと
+           違うトラバースでは選針しなかった) */
+        bs = &hist[repPos % histCap]; bRep = 1; bound = 1; seen = 0; push(EV_BIND_REP, (int16_t)bs->row);
       }
       else { rep = 0; push(EV_REP_END, -1); }  // 履歴にない (起きないはず)
       return;
@@ -573,9 +603,10 @@ struct Engine {
       warn |= W_PARTIAL; push(EV_PARTIAL, (int16_t)s.row); return;
     }
     travDone++;
-    warn &= (uint8_t)~(W_PARTIAL | W_NODATA | W_REPDIR);
+    warn &= (uint8_t)~(W_PARTIAL | W_NODATA);
+    if (!syncSaid) warn &= (uint8_t)~W_SYNC;   // このパスは位置が合っていた: 位置ずれの警告を消す (rev.73。それまではストップまで残った)
     if (bRep) {                                // 編み直しのパス: ACK は返さず次のパスへ。元の段まで来たら終わり (rev.68)
-      repPos++;
+      repPos++; repNew = 0;
       if (repPos >= repEnd) { rep = 0; push(EV_REP_END, (int16_t)s.row); }
       else push(EV_REP_DONE, (int16_t)s.row);
       return;
@@ -609,6 +640,10 @@ struct Engine {
     inWin = 0;
     if (!anchored) return;
     q = (int16_t)(dir * (j + cal.off));        // キャリッジ (選針位置) の針
+    {                                          // この向きのポイントカムの変化 (ポイントカム3 を含む) をすべて過ぎて、その先まで出た (rev.73)
+      const Tmpl& T = cal.t[dIdx(dir)];
+      if (T.ne && eIdx >= T.ne && j > T.e[T.ne - 1].j + SYNC_TOL) past = 1;
+    }
     /* 選針する針 qs = q + 向き × selAdj (rev.66。向きごと)。selAdj +1 (EC1 の左へ) では 1 目先 (進行方向の前) の針の柄を
        今のクロックで出す: 入口側のポイントカムの針 (IPC↑) のクロックで 1 つ先の針、出口の 1 つ手前のクロックで出口側の
        ポイントカムの針の柄を出し、出口側の針のクロック (IPC が L) は平編み (EC1 と同じ)。区間・区間を抜けた判定は qs で行う。
@@ -635,16 +670,19 @@ struct Engine {
     return true;
   }
 
-  void startCal(uint8_t side) {
-    startSide = side ? 1 : 0;
-    expectDir = startSide ? 1 : -1;            // 右端からなら往路は左へ
-    lastDir = (int8_t)-expectDir;              // 開始側に置いた = そちらへ動いて止まったのと同じ
-    phase = PH_PLACE; err = 0; warn = 0; cal.ok = 0; wrongCnt = 0;
+  /* 空通しを始める (キャリッジを置いて動かすのを待つ)。開始側は指定しない: 最初に動いた向きが往路 (rev.74)。
+     いる側 (lastDir = 最後に動いた向き) は数えた動きのまま変えない (rev.73 までは開始側に置いたとみなして書き換えていた) */
+  void startCal() {
+    expectDir = 0;
+    phase = PH_PLACE; err = 0; warn = 0; cal.ok = 0;
     bound = 0; done = 1; qCnt = 0; ons = 0;
     hold = 0; rep = 0; bRep = 0; repPos = repEnd = histN;   // 一時停止と編み直しは終わり (履歴は残す。rev.68)
-    startRec(0, expectDir); startRec(1, (int8_t)-expectDir);   // 前の空通しの記録 (カーソル検知) を消す
+    startRec(0, 0); startRec(1, 0);            // 前の空通しの記録 (カーソル検知) を消す
   }
-  void idle() { wrongCnt = 0; }               // キャリッジが止まった
+  // キャリッジが止まった。区間の外まで出ていたら、次に同じ向きに動き出したときは新しいトラバースにする (rev.73)
+  void idle() { if (past && (phase == PH_READY || phase == PH_KNIT)) restartPending = 1; }
+  // 空通しの開始側 (STATUS [5]): 0 = 右端 / 1 = 左端 / 2 = まだ決まっていない (往路を動かし始める前。rev.74)
+  uint8_t startSideCode() const { return expectDir < 0 ? 0 : expectDir > 0 ? 1 : 2; }
 
   // 復路の終わり (止まったまま一定時間) を loop が判定したとき
   bool endBackByIdle() {
@@ -652,7 +690,8 @@ struct Engine {
     phase = PH_EVAL; return true;
   }
 
-  uint8_t fail(uint8_t e) { err = e; cal.ok = 0; phase = PH_PLACE; lastDir = (int8_t)-expectDir; return e; }
+  // 不一致: 置いて動かすのを待つところへ戻る。次に動かした向きを往路にする (どちらの端からでもよい。rev.74)
+  uint8_t fail(uint8_t e) { err = e; cal.ok = 0; phase = PH_PLACE; expectDir = 0; return e; }
 
   // 往復の記録からポイントカム・カーソルを求めて照合する。0 = 一致
   // curDir の向きのパス (V) でカーソルを 0 としたポイントカムの針位置を求め (rev.51)、もう一方のパス (U) は
@@ -730,37 +769,57 @@ struct Engine {
   /* 空通しの結果を消す (SRパタコンとの接続を解除したとき。rev.69)。一時停止と編み直しも終わる (履歴は残す)。
      空通しで検知したカーソルの記録も消す (STATUS に古い値を出さない) */
   void uncal() {
-    phase = PH_UNCAL; err = 0; warn = 0; cal.ok = 0; wrongCnt = 0;
+    phase = PH_UNCAL; err = 0; warn = 0; cal.ok = 0; expectDir = 0;
     bound = 0; done = 1; qCnt = 0; ons = 0;
     hold = 0; rep = 0; bRep = 0; repPos = repEnd = histN;
-    startRec(0, expectDir); startRec(1, (int8_t)-expectDir);
+    startRec(0, 0); startRec(1, 0);
   }
 
   // ---- 一時停止と編み直し (loop 側。割り込みを止めて呼ぶ。rev.68)
   // 履歴のパス a から編み直す。区間で選針している間は変えない (false)。a は元の段 (repEnd) より前
+  /* 区間で選針しているパスをやめる (rev.73)。キャリッジをポイントカムの間でリリースして一時停止し、数えずに外へ出したときは
+     区間を抜けたことが分からず、選針したまま (bound) になって戻す・消去を受け付けなかった。先読みのパスは先頭に残り (ACK なし)、
+     あとでもう一度編む。編み直しのパスは編み終えていないことにする。次に動き出したら新しいトラバースとして位置を合わせ直す */
+  void abandon() {
+    if (bound) { bound = 0; done = 1; bRep = 0; ons = 0; }
+    restartPending = 1;
+  }
+  /* 段を変えたら、キャリッジはポイントカムの外から動き出すので、次のトラバースは新しく始めてポイントカムで位置を合わせ直す
+     (同じ向きでも。位置が予測と違っても位置ずれにしない。rev.73)。区間で選針していれば、そのパスはやめる (一時停止中だけ) */
   bool rewindTo(uint32_t a) {
-    if (bound || !histHas(a)) return false;
+    if (!histHas(a) || (bound && !hold)) return false;
     uint32_t end = rep ? repEnd : histN;
     if (a >= end) return false;
-    repEnd = end; repPos = a; rep = 1; hold = 1; warn &= (uint8_t)~W_REPDIR;
+    abandon();
+    repEnd = end; repPos = a; rep = 1; hold = 1; repNew = 1;
+    warn &= (uint8_t)~W_SYNC;
     return true;
   }
   // 編み直しをやめる (元の段に戻す)。編み直しのパスを選針している間はやめない
   bool rewindCancel() {
-    if (repBound()) return false;
-    rep = 0; repPos = repEnd = histN; warn &= (uint8_t)~W_REPDIR;
+    if (bound && !hold) return false;
+    abandon();                                 // 元の段に戻す: 次のトラバースは新しく始める (rev.73)
+    rep = 0; repPos = repEnd = histN;
     return true;
   }
   /* 覚えているパターン (編み直しの履歴・先読みのキュー) を消す (rev.70)。編み直しの段もやめ、一時停止も解く。
      キャリッジが区間で選針している間は消さない (false)。送信中は呼ばない */
   bool clearPatterns() {
-    if (bound) return false;
+    if (bound && !hold) return false;
+    abandon();
     histN = 0; rep = 0; hold = 0; bRep = 0; repPos = repEnd = 0; qCnt = 0; bs = nullptr;
-    warn &= (uint8_t)~W_REPDIR;
     return true;
   }
-  // 編み直しで次に編むパスの向き (−1 = 左へ / +1 = 右へ / 0 = 編み直していない・不明。rev.70)
-  int8_t repNeedDir() const { return (rep && histHas(repPos)) ? hist[repPos % histCap].tdir : 0; }
+  /* 編み終えたパスの履歴 (表示している編んだ段・編み直しの記憶) だけを消す (送信中の「消去」。rev.72)。先読みのキュー
+     (SRパタコンが ACK を待っているパス) と一時停止はそのまま。編み直しはやめる。区間で選針している間は消さない (false) */
+  bool clearHist() {
+    if (bound && !hold) return false;
+    if (bRep) abandon();                       // 編み直しのパスを選針していればやめる (先読みのパスはそのまま。rev.73)
+    histN = 0; rep = 0; bRep = 0; repPos = repEnd = 0;
+    return true;
+  }
+  // 編み直しの最初のパスを待っている (まだ選針していない)。キャリッジをポイントカムの外から左右どちらへ動かしてもよい (rev.74)
+  uint8_t repWaiting() const { return (rep && repNew && !(bound && bRep)) ? 1 : 0; }
 
   // 1 パス分のデータを先読みキューの末尾へ積む (縦2倍は repeat = 2)。満杯なら false
   bool arm(const uint8_t* bits, int width, uint8_t h2, uint8_t repeat, uint16_t row, uint8_t ctrl, uint8_t pno, uint8_t cno,
@@ -796,15 +855,24 @@ struct T5Bands {
   uint32_t N, repPos, repEnd; uint8_t rep, hold, hasHead; ce::RowSlot head;
 };
 // ボタンの表示
-struct T5BtnView { const char* l1; const char* l2; bool en; uint16_t accent; uint8_t icon; };   // icon: 1 停止 / 2 再開 / 3 ▲ / 4 ▼
+// icon: 1 停止 / 2 再開 / 3 ▲ / 4 ▼。mk >= 0 なら下の行を「l2 ■ l2b」にし、■ をその色で塗る (rev.72・73 の空通し位置・編直し位置で使った。rev.74 から使うボタンはない)
+struct T5BtnView { const char* l1; const char* l2; bool en; uint16_t accent; uint8_t icon; const char* l2b = nullptr; int32_t mk = -1; };
 
 // ---- 機種 (機種ごとのピンは config.h) -------------------------------------------
-static const char* FW_REV = "rev.70";      // ファームウェアの版 (Tab5 のヘッダー・起動画面・シリアル)
+static const char* FW_REV = "rev.75";      // ファームウェアの版 (Tab5 のヘッダー・起動画面・シリアル)
 static bool isCoreS3Family(m5::board_t b) {
   return b == m5::board_t::board_M5StackCoreS3 || b == m5::board_t::board_M5StackCoreS3SE || (int)b == BOARD_STACKCHAN;
 }
 // M5Stack Tab5 (rev.68)。新しい版の Tab5X も同じに扱う
 static bool isTab5(m5::board_t b) { return (int)b == BOARD_TAB5 || (int)b == BOARD_TAB5X; }
+// 機種ごとのホスト名の既定値 (rev.75。config.h)。M5.begin のあとに呼ぶ
+static const char* defaultHost() {
+  auto b = M5.getBoard();
+  if (isTab5(b)) return HOSTNAME_TAB5;
+  if (isCoreS3Family(b)) return HOSTNAME_CORES3;
+  if (b == m5::board_t::board_M5StackCore2) return HOSTNAME_CORE2;
+  return HOSTNAME_DEFAULT;
+}
 /* 表示と操作のモード (rev.68): 起動時に機種で決める。
    UI_SMALL = Core2・CoreS3 (320×240、A・B・C のボタン) / UI_TAB5 = Tab5 (1280×720、タッチの画面のボタン) */
 enum : uint8_t { UI_SMALL = 0, UI_TAB5 = 1 };
@@ -877,14 +945,16 @@ extern uint8_t g_lang;   // 表示言語 (下の「表示言語」の節で定�
 
 static void loadConfig() {
   g_cfg.ssid[0] = 0; g_cfg.pass[0] = 0;
-  strlcpy(g_cfg.host, HOSTNAME_DEFAULT, sizeof(g_cfg.host));
+  strlcpy(g_cfg.host, defaultHost(), sizeof(g_cfg.host));
   if (g_prefs.begin(NVS_NS, true)) {                 // 読み取り専用。未作成なら false
     if (g_prefs.isKey("ssid")) g_prefs.getString("ssid", g_cfg.ssid, sizeof(g_cfg.ssid));
     if (g_prefs.isKey("pass")) g_prefs.getString("pass", g_cfg.pass, sizeof(g_cfg.pass));
     if (g_prefs.isKey("host")) g_prefs.getString("host", g_cfg.host, sizeof(g_cfg.host));
     g_prefs.end();
   }
-  if (!g_cfg.host[0]) strlcpy(g_cfg.host, HOSTNAME_DEFAULT, sizeof(g_cfg.host));
+  /* 保存したホスト名がない・rev.74 までの既定 (全機種 "knit-m5") のままなら、機種の既定にする (rev.75)。
+     ポータルで保存すると、ホスト名の欄に出ていた値 (変えていなければ既定) も保存されるため */
+  if (!g_cfg.host[0] || !strcmp(g_cfg.host, HOSTNAME_DEFAULT)) strlcpy(g_cfg.host, defaultHost(), sizeof(g_cfg.host));
 }
 
 static bool saveConfig(const NetConfig& c) {
@@ -1156,8 +1226,6 @@ uint8_t g_lang = LANG_JA;
   X(T_BTN_A_CAL, "A 空通し", "A Calib") \
   X(T_BTN_B_VOLDN, "B 音量－", "B Vol -") \
   X(T_BTN_C_VOLUP, "C 音量＋", "C Vol +") \
-  X(T_BTN_B_SIDEL, "B 開始側:左端", "B Side:Left") \
-  X(T_BTN_B_SIDER, "B 開始側:右端", "B Side:Right") \
   X(T_BTN_C_WIFI, "C 長押しWiFi", "C hold:WiFi") \
   X(T_BTN_A_CLEAR, "A 表示クリア", "A Clear") \
   X(T_BTN_A_IGNORE, "A 無視", "A Ignore") \
@@ -1174,11 +1242,11 @@ uint8_t g_lang = LANG_JA;
   X(T_W_CALCUT, "空通しの途中で切断 (接続後に続けます)", "Cut mid-calibration (resumes later)") \
   X(T_W_CALLATER, "接続したあとで空通しをします", "Calibrate after connecting") \
   X(T_U_TITLE, "空通し待ち", "Not calibrated") \
-  X(T_U_L1, "SRパタコンで開始側を選んで「空通し」", "Choose side in app, press Calibrate") \
-  X(T_U_L2, "またはAボタン (開始側: %s)", "or button A (start: %s)") \
+  X(T_U_L1, "SRパタコンの「空通し」を押してください", "Press Calibrate in SR-Pattcon") \
+  X(T_U_L2, "またはAボタン", "or press button A") \
   X(T_P_TITLE, "空通し", "Calibrate") \
-  X(T_P_L1, "キャリッジを%sに置いて", "Place the carriage at the %s,") \
-  X(T_P_L2, "%s空通ししてください", "then move it %s") \
+  X(T_P_L1, "キャリッジをポイントカムの外に置いて", "Place the carriage outside the cams") \
+  X(T_P_L2, "左右どちらかへ空通ししてください", "and move it either way") \
   X(T_P_ERR, "不一致: %s", "Mismatch: %s") \
   X(T_O_TITLE, "空通し 往路", "Calib. out") \
   X(T_B_TITLE, "空通し 復路", "Calib. back") \
@@ -1199,23 +1267,21 @@ uint8_t g_lang = LANG_JA;
   X(T_K_PAUSED, "一時停止中 (再開で続きを編む)", "Paused (resume to continue)") \
   X(T_K_REWIND, "編み直し中: 元の段まであと%lu パス", "Re-knitting: %lu passes to go") \
   X(T_K_REWDONE, "元の段に戻りました (再開できます)", "Back at the row (you can resume)") \
-  X(T_K_REWFROM, "%sから編み直す: キャリッジを%sへ", "Re-knit from %s: move carriage") \
-  X(T_K_REWDIR, "向きが違う: 選針しない (端まで動かす)", "Wrong way: no selection (go to end)") \
+  X(T_DIR_EITHER_BIG, "どちらへ", "Either") \
   X(T5_TITLE, "SRキャリコン", "SR Carriage Ctrl") \
   X(T5_CLIENTS, "接続 %d", "Clients %d") \
-  X(T5_SIDE, "開始側 %s", "Start: %s") \
   X(T5_VOL, "音量 %u/%u", "Vol %u/%u") \
-  X(T5_BED_IDLE, "空通しは%sから%sへ", "Calibrate from the %s to the %s") \
   X(T5_BED_MOVING, "%sへ移動中", "Moving %s") \
   X(T5_BED_OUTSTOP, "%s端まで来たら%sへ戻す", "At the %s end, bring it back %s") \
   X(T5_BED_RETSTOP, "止めて判定を待つ", "Stop and wait for the check") \
-  X(T5_BED_CAL1, "空通し：%sに置いて%sへ", "Calibrate: place at the %s, go %s") \
+  X(T5_BED_CAL1, "空通し：左右どちらからでも", "Calibrate from either end") \
+  X(T5_BED_REWANY, "編み直し：左右どちらからでも", "Re-knit from either end") \
   X(T5_BED_CALOUT, "空通し 往路：%s端まで", "Outbound: to the %s end") \
   X(T5_BED_CALRET, "空通し 復路：%sへ戻す", "Return: back %s") \
   X(T5_BED_MOVE, "%s動かす", "Move %s") \
   X(T5_BED_RL, "右から左へ", "right to left") \
   X(T5_BED_LR, "左から右へ", "left to right") \
-  X(T5_BED_START, "空通しの開始位置 (%s)", "Calibration start (%s)") \
+  X(T5_BED_START, "空通ししてください", "Please calibrate") \
   X(T5_BED_LEFT, "左", "Left") \
   X(T5_BED_RIGHT, "右", "Right") \
   X(T5_BED_CURSOR, "カーソル(目1)", "Cursor (st 1)") \
@@ -1238,10 +1304,8 @@ uint8_t g_lang = LANG_JA;
   X(T5_B_RESUME_WAIT, "元の段まで編むと再開", "Resume after the row") \
   X(T5_B_SENDWAIT, "送信開始を待っています", "Waiting for sending") \
   X(T5_B_CAL, "空通し", "Calibrate") \
-  X(T5_B_SIDE, "開始側", "Start side") \
   X(T5_B_VOLDN, "音量－", "Vol -") \
   X(T5_B_VOLUP, "音量＋", "Vol +") \
-  X(T5_B_WIFI, "WiFi設定", "WiFi setup") \
   X(T5_B_BYE, "切断", "Disconnect") \
   X(T5_B_HOLD, "長押し", "hold") \
   X(T5_B_REWBACK, "戻す", "Back") \
@@ -1251,9 +1315,9 @@ uint8_t g_lang = LANG_JA;
   X(T5_B_CANCEL, "やめる", "Cancel") \
   X(T5_B_CLEAR, "表示クリア", "Clear") \
   X(T5_B_PATCLR, "消去", "Erase") \
-  X(T5_B_PATCLR2, "パターン 長押し", "pattern (hold)") \
+  X(T5_B_PATCLR2, "長押し", "hold") \
   X(T5_BOOT_HOLD, "画面を押したままにすると WiFi 設定", "Hold the screen for WiFi setup") \
-  X(T5_U_L2, "または下の「空通し」(開始側: %s)", "or Calibrate below (start: %s)") \
+  X(T5_U_L2, "または下の「空通し」", "or press Calibrate below") \
   X(T5_POS_N, "キャリッジ  針 %+d", "Carriage at needle %+d") \
   X(T5_POS_END, "キャリッジ  %s", "Carriage: %s") \
   X(T5_B_REWHINT, "停止してから", "Pause first") \
@@ -1290,6 +1354,13 @@ uint8_t g_lang = LANG_JA;
   X(P_SAVED_A, "保存しました。再起動して「", "Saved. Restarting to connect to \"") \
   X(P_SAVED_B, "」に接続します。このページは閉じてかまいません。", "\". You can close this page.") \
   X(P_CLEARED, "設定を消去しました。再起動します。", "Settings erased. Restarting.") \
+  X(P_LAST_FAIL, "接続できませんでした: ", "Could not connect: ") \
+  X(P_WF_NO_AP, "ネットワークが見つかりません (SSID の大文字・小文字と、2.4GHz のネットワークかを確かめてください)", "network not found (check upper/lower case and use a 2.4 GHz network)") \
+  X(P_WF_SECURITY, "ルーターの暗号化方式に対応していません (WPA2 か WPA3 にしてください)", "the router's security type is not supported (use WPA2 or WPA3)") \
+  X(P_WF_AUTH, "認証に失敗しました (パスワードを確かめてください)", "authentication failed (check the password)") \
+  X(P_WF_TIMEOUT, "応答がありません (ルーターの電源と距離を確かめてください)", "no response (check the router's power and distance)") \
+  X(P_WF_OTHER, "接続に失敗しました", "connection failed") \
+  X(P_WF_CODE, " (理由 ", " (reason ") \
 
 enum TextId : uint16_t {
 #define X(id, ja, en) id,
@@ -1307,23 +1378,29 @@ static const char* const TEXT_TBL[T_COUNT][LANG_COUNT] = {
 // ---- 音声ガイド (仕様書 6.9.6) ------------------------------------------------
 /* SD カードの /voice/NN.wav (英語は /voice/en/NN.wav。rev.49) を鳴らす。NN = 下の番号 (2 桁)。中身はこの表の文を読み上げたもの
    (添付の KnitCtrl_voice.zip は VOICEVOX の青山龍星。クレジット「VOICEVOX:青山龍星」。rev.40)。
-   ファイルがない・SD がない・メモリが足りないときは、案内の種類に応じたブザー音で代える。 */
+   ファイルがない・SD がない・メモリが足りないときは、案内の種類に応じたブザー音で代える。
+   rev.74 で空通しの開始側と編み直し側をなくしたので、01・02 (開始側の置き場所)・07 (向きが違う)・28・29 (編み直しの端)・
+   30〜34 (空通し位置・編直し位置) は鳴らさない (番号はファイル名なので詰めない)。置き場所の案内は 35 (空通し)・36 (編み直し) */
 enum : uint8_t {
   V_NONE = 0, V_PLACE_R, V_PLACE_L, V_BACK_R, V_BACK_L, V_CAL_OK, V_CAL_NG, V_WRONG_DIR,
   V_NO_CURSOR, V_NO_CAM, V_START_L, V_START_R, V_STOPPED, V_NODATA, V_PARTIAL, V_SYNC,
   V_NEED_CAL, V_LEFT, V_RIGHT, V_CONNECT, V_PC3, V_MULTI_CURSOR, V_BOOT, V_WAIT_APP, V_LINK_LOST,
   V_PAUSE, V_RESUME, V_REW_DONE,                             // 25〜27: 本体での一時停止・再開・編み直しの完了 (rev.68)
-  V_REW_FROM_R, V_REW_FROM_L, V_COUNT                        // 28・29: 編み直しは右端 / 左端から (rev.70)
+  V_REW_FROM_R, V_REW_FROM_L,                                // 28・29: 編み直しは右端 / 左端から (rev.70)
+  V_CSIDE_R, V_CSIDE_L, V_RSIDE_LAST, V_RSIDE_R, V_RSIDE_L,  // 30〜34: 空通し位置・編直し位置 (変えたとき・接続したとき。rev.72)
+  V_PLACE,                                                   // 35: 空通しの置き場所 (開始側を言わない。rev.74)
+  V_REW_PLACE,                                               // 36: 編み直しの置き場所 (端を言わない。rev.74)
+  V_COUNT
 };
 static const char* const VOICE_TEXT[V_COUNT] = {
   "",
-  "キャリッジを右端に置いて、左へ空通ししてください。",          // 01
-  "キャリッジを左端に置いて、右へ空通ししてください。",          // 02
+  "キャリッジを右端に置いて、左へ空通ししてください。",          // 01 (rev.74 から使わない)
+  "キャリッジを左端に置いて、右へ空通ししてください。",          // 02 (rev.74 から使わない)
   "右へ戻して、空通ししてください。",                            // 03
   "左へ戻して、空通ししてください。",                            // 04
   "空通しが完了しました。SRパタコンで、パターン送信を開始してください。", // 05
   "ポイントカムとカーソルの位置が一致しません。もう一度、空通ししてください。", // 06
-  "キャリッジの向きが違います。",                                // 07
+  "キャリッジの向きが違います。",                                // 07 (rev.74 から使わない)
   "カーソルが見つかりません。",                                  // 08
   "ポイントカムが見つかりません。",                              // 09
   "編み込みを開始します。キャリッジを左へ動かしてください。",    // 10
@@ -1344,8 +1421,15 @@ static const char* const VOICE_TEXT[V_COUNT] = {
   "パターン送信を一時停止しました。",                            // 25 本体の「停止」(rev.68)
   "パターン送信を再開します。",                                  // 26 本体の「再開」(rev.68)
   "元の段まで編み直しました。再開できます。",                    // 27 編み直しが元の段まで来た (rev.68)
-  "編み直しは右端から始めます。キャリッジを右端へ移してください。", // 28 戻した段の始まりと反対側にいる (rev.70)
-  "編み直しは左端から始めます。キャリッジを左端へ移してください。", // 29
+  "編み直しは右端から始めます。キャリッジを右端へ移してください。", // 28 戻した段の始まりと反対側にいる (rev.70。rev.74 から使わない)
+  "編み直しは左端から始めます。キャリッジを左端へ移してください。", // 29 (rev.74 から使わない)
+  "空通し位置は右側です。",                                      // 30 空通し位置を変えたとき・接続したとき (rev.72。rev.74 から使わない)
+  "空通し位置は左側です。",                                      // 31 (rev.74 から使わない)
+  "編み直し位置は現在の位置です。",                              // 32 編直し位置を変えたとき・接続したとき (rev.72。rev.74 から使わない)
+  "編み直し位置は右側です。",                                    // 33 (rev.74 から使わない)
+  "編み直し位置は左側です。",                                    // 34 (rev.74 から使わない)
+  "キャリッジをポイントカムの外に置いて、空通ししてください。",  // 35 空通しを始めたとき (左右どちらからでもよい。rev.74)
+  "キャリッジをポイントカムの外に置いて、編み直してください。",  // 36 戻す段を決めたとき (左右どちらからでもよい。rev.74)
 };
 /* 英語の音声 (/voice/en/NN.wav) の文。番号は VOICE_TEXT と同じ (rev.49) */
 static const char* const VOICE_TEXT_EN[V_COUNT] = {
@@ -1379,6 +1463,13 @@ static const char* const VOICE_TEXT_EN[V_COUNT] = {
   "Re-knitting has reached the original row. You can resume.",   // 27
   "Re-knitting starts at the right end. Move the carriage to the right end.", // 28
   "Re-knitting starts at the left end. Move the carriage to the left end.",   // 29
+  "Calibration starts from the right side.",                    // 30
+  "Calibration starts from the left side.",                     // 31
+  "Re-knitting starts from the current position.",              // 32
+  "Re-knitting starts from the right side.",                    // 33
+  "Re-knitting starts from the left side.",                     // 34
+  "Place the carriage outside the point cams and move it across for calibration.", // 35
+  "Place the carriage outside the point cams to re-knit.",        // 36
 };
 
 struct VoicePlayer {
@@ -1394,8 +1485,8 @@ VoicePlayer g_voice;
 // 案内の種類ごとのブザー音 (音声ファイルがないとき)
 static void voiceBeep(uint8_t id) {
   switch (id) {
-    case V_CAL_NG: case V_WRONG_DIR: case V_NO_CURSOR: case V_NO_CAM: case V_NODATA:
-    case V_PARTIAL: case V_SYNC: case V_NEED_CAL: case V_MULTI_CURSOR: case V_LINK_LOST: case V_REW_FROM_R: case V_REW_FROM_L:
+    case V_CAL_NG: case V_NO_CURSOR: case V_NO_CAM: case V_NODATA:
+    case V_PARTIAL: case V_SYNC: case V_NEED_CAL: case V_MULTI_CURSOR: case V_LINK_LOST:
       M5.Speaker.tone(880, 120, 1); delay(160); M5.Speaker.tone(880, 120, 1); break;   // 注意: 低い音 2 回
     case V_CAL_OK: case V_START_L: case V_START_R: case V_CONNECT: case V_BOOT: case V_RESUME: case V_REW_DONE:
       M5.Speaker.tone(1760, 80, 1); delay(110); M5.Speaker.tone(2349, 160, 1); break;  // 完了・開始: 上がる 2 音
@@ -1535,7 +1626,6 @@ static bool setupCarriageIo() {
   g_eng.centerRight = REF_CENTER_RIGHT ? 1 : 0;
   g_eng.ipcGate     = IPC_GATE ? 1 : 0;
   g_eng.curDir      = CURSOR_RIGHTWARD ? 1 : -1;
-  g_eng.repDirChk   = REWIND_DIR_CHECK ? 1 : 0;
   g_eng.curLag[0]   = (int16_t)CURSOR_LAG_LEFT;
   g_eng.curLag[1]   = (int16_t)CURSOR_LAG_RIGHT;
   g_in1Lvl = pinLevel(g_io.in1);
@@ -1548,15 +1638,8 @@ static bool setupCarriageIo() {
   return true;
 }
 
-// ---- 空通しの開始側 (NVS) ------------------------------------------------------
-static uint8_t loadSide() {
-  uint8_t s = 0;
-  if (g_prefs.begin(NVS_NS, true)) { s = g_prefs.getUChar("cside", 0); g_prefs.end(); }
-  return s ? 1 : 0;
-}
-static void saveSide(uint8_t s) {
-  if (g_prefs.begin(NVS_NS, false)) { if (g_prefs.getUChar("cside", 0xFF) != s) g_prefs.putUChar("cside", s); g_prefs.end(); }
-}
+// 空通しの開始側 (NVS の cside) は rev.74 でなくした (キャリッジを動かした向きで決める。前の版が書いた値は読まない)
+// 編み直しを始めるキャリッジの位置 (NVS の rside。rev.72・73 の「編直し位置」) は rev.74 でなくした (キャリッジが進む向きで編む)
 
 // ---- 音声の音量 (NVS。rev.41) ----------------------------------------------------
 uint8_t g_volLv = VOL_DEFAULT;          // 音量の段階 1..VOL_LEVELS
@@ -1609,12 +1692,14 @@ bool     g_lostWait   = false;   // BYE なしで切れて、つなぎ直すの�
 uint32_t g_lostMs     = 0;       // その切れた時刻
 bool     g_kick       = false;   // A+C で切断要求を送った (KICK_WAIT_MS 後に残りを切る)
 uint32_t g_kickMs     = 0;       // その時刻
-uint8_t  g_side       = 0;       // 空通しの開始側 0 = 右端 / 1 = 左端
 bool     g_carOk      = false;   // キャリッジを確かめた (ICD と IPC が L、または INP と IN1 が H、または INP が来た。rev.53・58)
 bool     g_carAsk     = false;   // 接続確認を無視して空通しするか尋ねている (LCD とアプリ。STATUS [11] bit2)
-uint8_t  g_carAskSide = 0;       // 尋ねている空通しの開始側
 bool     g_moving     = false;   // キャリッジが動いている
 uint32_t g_lastTot    = 0, g_lastMoveMs = 0;
+/* キャリッジが動いている (rev.71)。g_moving は loop の watchMotion が針パルスを見て立てるので、割り込みが新しいトラバースを
+   始めた直後 (「いる側」= 最後に動いた向きはもう行き先に変わっている) の loop ではまだ偽のことがある。そのときも動いているとし、
+   STATUS と Tab5 の表示でキャリッジが行き先の端へ飛ばないようにする */
+static bool carMoving() { return g_moving || g_eng.inpTotal != g_lastTot; }
 uint32_t g_needCalSaidMs = 0;
 uint8_t  g_lastStatus[STATUS_LEN];
 uint32_t g_lastStatusMs = 0;
@@ -1640,7 +1725,7 @@ static Snap snap() {
   s.hold = g_eng.hold; s.rep = g_eng.rep; s.bound = g_eng.bound; s.bRep = g_eng.bRep;
   s.histN = g_eng.histN; s.repPos = g_eng.repPos; s.repEnd = g_eng.repEnd;
   s.bcno = (g_eng.bound && g_eng.bs) ? g_eng.bs->cno : 0;
-  s.repNeed = g_eng.repNeedDir();
+  s.repWait = g_eng.repWaiting();
   for (int p = 0; p < 2; p++) {                    // 空通しで検知したカーソル ([0] 往路 / [1] 復路)
     const ce::PassRec& c = g_eng.rec[p];
     uint8_t n = c.nc > ce::MAX_CUR ? (uint8_t)ce::MAX_CUR : c.nc;
@@ -1653,11 +1738,13 @@ static Snap snap() {
 // 次に動かす向き (−1 左へ / +1 右へ / 0 なし)
 static int8_t nextMove(const Snap& s) {
   switch (s.ph) {
-    case ce::PH_PLACE: return s.expDir;
+    case ce::PH_PLACE: return 0;                   // 左右どちらへ動かしてもよい (rev.74)
     case ce::PH_OUT:   return s.expDir;
     case ce::PH_BACK:  return (int8_t)-s.expDir;
     case ce::PH_READY: case ce::PH_KNIT:
-      return g_moving && s.dir ? s.dir : (s.lastDir ? (int8_t)-s.lastDir : s.expDir);
+      if (carMoving() && s.dir) return s.dir;
+      if (s.repWait) return 0;                     // 編み直しの最初のパス: 左右どちらへ動かしてもよい (rev.74)
+      return s.lastDir ? (int8_t)-s.lastDir : s.expDir;
     default: return 0;
   }
 }
@@ -1679,9 +1766,9 @@ static void buildStatus(uint8_t* o) {
   o[0]  = S2C_STATUS;
   o[1]  = s.ph;
   o[2]  = s.lastDir < 0 ? 1 : (s.lastDir > 0 ? 0 : 2);                 // キャリッジの位置 0 右端 / 1 左端 / 2 不明
-  o[3]  = g_moving ? (s.dir < 0 ? 1 : 2) : 0;                          // 今の動き 0 停止 / 1 左へ / 2 右へ
+  o[3]  = carMoving() ? (s.dir < 0 ? 1 : 2) : 0;                       // 今の動き 0 停止 / 1 左へ / 2 右へ (rev.71: carMoving)
   o[4]  = nx < 0 ? 1 : (nx > 0 ? 2 : 0);                               // 次に動かす向き
-  o[5]  = g_side;                                                      // 空通しの開始側
+  o[5]  = g_eng.startSideCode();                                       // 空通しの開始側 0 右端 / 1 左端 / 2 まだ決まっていない (rev.74)
   o[6]  = s.err;
   o[7]  = s.warn;
   putI16(o + 8, s.k);
@@ -1779,21 +1866,12 @@ static bool devResume(const char* by) {
   sendStatus(true);
   return true;
 }
-/* 編み直しのキャリッジの向き (rev.70): 次に編み直すパスの向きと、キャリッジを次に動かす向き (止まっていればいる端の反対) が
-   違えば、パスの向き (−1 = 左へ = 右端から / +1 = 右へ = 左端から) を返す。合っている・編み直していない・REWIND_DIR_CHECK が
-   false なら 0 */
-static int8_t repDirOff(const Snap& s) {
-  if (!REWIND_DIR_CHECK || !s.rep || !s.repNeed || (s.bound && s.bRep)) return 0;   // 編み直しのパスを選針している間は合っている
-  return nextMove(s) != s.repNeed ? s.repNeed : 0;
-}
-// 戻す段を決めたとき: キャリッジがその段を編み始める端にいなければ音声 28 (右端から) / 29 (左端から) で知らせる
-static void announceRepSide() {
-  g_voice.drop(V_REW_FROM_R); g_voice.drop(V_REW_FROM_L);   // 戻す段を変えたときの古い案内は捨てる
-  Snap s = snap();
-  int8_t need = repDirOff(s);
-  if (!need) return;
-  g_voice.say(need < 0 ? V_REW_FROM_R : V_REW_FROM_L);
-  SLOGF("[REW] carriage on the other side: re-knit starts at the %s end\n", need < 0 ? "RIGHT" : "LEFT");
+/* 戻す段を決めたとき: 音声 36「キャリッジをポイントカムの外に置いて、編み直してください。」(rev.74)。キャリッジの位置・端は
+   決めず、動かした向きで編む。戻す段を変えるたびに、まだ鳴らしていない前の案内は捨てる。rev.72・73 は編み直し側 (右側 / 左側) の
+   端にいなければ音声 28／29 で知らせた */
+static void announceRewind() {
+  g_voice.drop(V_REW_PLACE);
+  g_voice.say(V_REW_PLACE);
 }
 // 履歴のパス a (段の先頭) から編み直す。送信中で一時停止していなければ先に一時停止する
 static bool devRewindTo(uint32_t a, const char* by) {
@@ -1803,7 +1881,7 @@ static bool devRewindTo(uint32_t a, const char* by) {
   uint32_t end;
   portENTER_CRITICAL(&g_mux);
   busy = g_eng.bound;
-  ok = g_eng.rewindTo(a);
+  ok = g_eng.rewindTo(a);                                  // 端は決めず、キャリッジが進む向きで編む (rev.74)
   end = g_eng.repEnd;
   portEXIT_CRITICAL(&g_mux);
   if (!ok) {
@@ -1811,11 +1889,12 @@ static bool devRewindTo(uint32_t a, const char* by) {
     M5.Speaker.tone(500, 120, 1);
     return false;
   }
+  if (busy) SLOGF("[REW] the pass in the window was abandoned (%s)\n", by);   // ポイントカムの間でリリースした (rev.73)
   g_rewDone = false;
   SLOGF("[REW] to hist %lu (%d rows back, %lu passes, end %lu) (%s)\n", (unsigned long)a,
                 histBandsIn(a, end), (unsigned long)(end - a), (unsigned long)end, by);
   M5.Speaker.tone(1500, 50, 1);
-  announceRepSide();                                       // キャリッジが反対側の端なら音声 28／29 (rev.70)
+  announceRewind();                                        // 音声 36 (rev.74)
   g_dirty = true; g_t5PatDirty = true; g_t5BtnDirty = true;
   sendStatus(true);
   return true;
@@ -1827,7 +1906,7 @@ static bool devRewindCancel(const char* by) {
   bool ok = g_eng.rewindCancel();
   portEXIT_CRITICAL(&g_mux);
   if (!ok) { SLOGF("[REW] cancel refused (%s): carriage in the window\n", by); M5.Speaker.tone(500, 120, 1); return false; }
-  g_voice.drop(V_REW_FROM_R); g_voice.drop(V_REW_FROM_L);
+  g_voice.drop(V_REW_PLACE);
   SLOGF("[REW] canceled (%s)\n", by);
   g_dirty = true; g_t5PatDirty = true; g_t5BtnDirty = true;
   sendStatus(true);
@@ -1998,7 +2077,6 @@ static void drawGuide() {
   Snap s = snap();
   int8_t nx = nextMove(s);
   const char* lr  = nx < 0 ? TR(T_DIR_L) : TR(T_DIR_R);
-  const char* end = g_side ? TR(T_END_L) : TR(T_END_R);
   char b[96];
   /* キャリッジ未確認 (rev.53): 空通しを始めようとしたが、INP と IN1 が H にならない。
      A = 接続確認を無視して空通し / B = やめる。アプリにも同じ問い合わせ (STATUS [11] bit2) を出す */
@@ -2038,17 +2116,16 @@ static void drawGuide() {
     case ce::PH_UNCAL:
       gdJ(6, 4, COL_RDY, 2, TR(T_U_TITLE));
       gdJ(6, 44, COL_TXT, 1, TR(T_U_L1));
-      snprintf(b, sizeof(b), TR(T_U_L2), end);
-      gdJ(6, 64, COL_TXT, 1, b);
-      gdA(6, 88, COL_LINE); gdCanvas.print("A:CALIBRATE B:SIDE C(hold):WiFi A+C(hold):BYE");
+      gdJ(6, 64, COL_TXT, 1, TR(T_U_L2));
+      gdA(6, 88, COL_LINE); gdCanvas.print("A:CALIBRATE C(hold):WiFi A+C(hold):BYE");
       break;
     case ce::PH_PLACE:
+      /* 開始側は指定しない (rev.74): ポイントカムの外に置いて、左右どちらへ動かしてもよい (矢印も両方) */
       gdJ(6, 4, COL_STOP, 2, TR(T_P_TITLE));
-      gdArrow(222, 6, 92, 30, nx, COL_STOP);
-      snprintf(b, sizeof(b), TR(T_P_L1), end);
-      gdJ(6, 44, COL_TXT, 1, b);
-      snprintf(b, sizeof(b), TR(T_P_L2), nx < 0 ? TR(T_DIR_L) : TR(T_DIR_R));
-      gdJ(6, 64, COL_TXT, 1, b);
+      gdArrow(214, 6, 46, 30, -1, COL_STOP);
+      gdArrow(268, 6, 46, 30, +1, COL_STOP);
+      gdJ(6, 44, COL_TXT, 1, TR(T_P_L1));
+      gdJ(6, 64, COL_TXT, 1, TR(T_P_L2));
       if (s.err) { snprintf(b, sizeof(b), TR(T_P_ERR), calErrText(s.err)); gdJ(6, 84, COL_CLIP, 1, b); }
       break;
     case ce::PH_OUT: case ce::PH_BACK:
@@ -2078,15 +2155,10 @@ static void drawGuide() {
       /* 編み込み中 (rev.38): 向き (矢印と「左へ／右へ」) を上に、段を大きく (今の段は 3 倍)。
          パスは右上の糸色見本に 3 倍で出す。その下に状態・目数、最下行に制御ビット (ASCII) */
       uint16_t dc = g_moving ? COL_RUN : COL_RDY;
-      gdArrow(6, 6, 64, 30, nx, dc);
-      gdJ(80, 4, dc, 2, nx < 0 ? TR(T_DIR_L_BIG) : TR(T_DIR_R_BIG));
+      if (nx) { gdArrow(6, 6, 64, 30, nx, dc); gdJ(80, 4, dc, 2, nx < 0 ? TR(T_DIR_L_BIG) : TR(T_DIR_R_BIG)); }
+      else { gdArrow(6, 6, 32, 30, -1, dc); gdArrow(40, 6, 32, 30, +1, dc); gdJ(80, 4, dc, 2, TR(T_DIR_EITHER_BIG)); }   // 編み直しの最初のパス: 左右どちらへでも (rev.74)
       drawRowBig(38);
-      if (s.rep && repDirOff(s)) {                           // キャリッジが反対側 (rev.70)
-        const char* e = repDirOff(s) < 0 ? TR(T_END_R) : TR(T_END_L);
-        snprintf(b, sizeof(b), TR(T_K_REWFROM), e, e); gdJ(6, 96, COL_STOP, 1, b);
-      }
-      else if (s.rep && (s.warn & ce::W_REPDIR)) gdJ(6, 96, COL_STOP, 1, TR(T_K_REWDIR));
-      else if (s.rep) { snprintf(b, sizeof(b), TR(T_K_REWIND), (unsigned long)(s.repEnd - s.repPos)); gdJ(6, 96, COL_CUR, 1, b); }   // rev.68
+      if (s.rep) { snprintf(b, sizeof(b), TR(T_K_REWIND), (unsigned long)(s.repEnd - s.repPos)); gdJ(6, 96, COL_CUR, 1, b); }   // rev.68
       else if (s.hold)                 gdJ(6, 96, COL_STOP, 1, g_rewDone ? TR(T_K_REWDONE) : TR(T_K_PAUSED));
       else if (s.warn & ce::W_SYNC)    gdJ(6, 96, COL_CLIP, 1, TR(T_K_SYNC));
       else if (s.warn & ce::W_NODATA)  gdJ(6, 96, COL_CLIP, 1, TR(T_K_NODATA));
@@ -2117,12 +2189,7 @@ static void drawHeader() {
   if (WiFi.status() == WL_CONNECTED) M5.Display.printf("%s:%u %s", WiFi.localIP().toString().c_str(), WS_PORT, g_cfg.host);
   else                               M5.Display.print("WiFi disconnected");
   M5.Display.setCursor(250, 4);
-  M5.Display.printf("CL:%d", g_clients);
-  if (g_carriage) {
-    M5.Display.setTextColor(COL_BG, g_side ? COL_RDY : COL_STOP);
-    M5.Display.setCursor(284, 4);
-    M5.Display.print(g_side ? " L " : " R ");
-  }
+  M5.Display.printf("CL:%d", g_clients);             // 右の空通しの開始側 (" R " / " L ") は rev.74 でやめた
   M5.Display.drawFastHLine(0, HDR_H - 1, SCR_W, COL_LINE);
 }
 
@@ -2130,7 +2197,7 @@ static void drawHeader() {
 static void drawButtonBar() {
   if (!g_btnBarH) return;
   int y = SCR_H - g_btnBarH;
-  const char* lab[3] = { TR(T_BTN_A_CAL), g_side ? TR(T_BTN_B_SIDEL) : TR(T_BTN_B_SIDER), TR(T_BTN_C_WIFI) };
+  const char* lab[3] = { TR(T_BTN_A_CAL), "", TR(T_BTN_C_WIFI) };   // B は使わない (rev.73 までは空通しの開始側)
   if (!g_carriage) { lab[0] = TR(T_BTN_A_CLEAR); lab[1] = ""; }
   else if (g_carAsk) { lab[0] = TR(T_BTN_A_IGNORE); lab[1] = TR(T_BTN_B_CANCEL); }       // 接続確認の問い合わせ (rev.53)
   else if (appWaiting()) { lab[1] = TR(T_BTN_B_VOLDN); lab[2] = TR(T_BTN_C_VOLUP); }   // 接続待ちの画面では音量 (rev.41)
@@ -2151,21 +2218,19 @@ static void drawButtonBar() {
 // ==== Tab5 の画面 (1280×720 のタッチ画面。rev.68。配置は config.h の「8.」) ====================
 /* rev.68b: 上段は左にキャリッジのアニメーションか方向表示 (T5_CARRIAGE_ANIM)、右に段・パス・状態。パターンは右へ広げ
    (編み直しのボタンは右端)、ボタンを低くして段を多く出す。
-   ・キャリッジのアニメーション (上段の左): SRパタコンの編み機コントロールのキャリッジ表示 (CarriageBed) と同じ規則で描く。キャリッジの絵は
-     いる場所に置き、そこから動かす向きへ矢印を出す (右へ動かす指示 = ベッドの左側のキャリッジ + 右矢印)。位置は
-       針位置が分かっている (空通し済みで位置を合わせた) → その針 / 動いていて分からない → 動き出した位置からこのトラバースで
-       数えた針ぶん進める / 止まっていて分からない → いる側の端
-     とし、SRパタコンの useGlide と同じく T5_GLIDE_MS かけて直線で移す (T5_ANIM_MS ごとに描き直す)。
-     選針しているときはキャリッジをそのパスの糸色で塗る。動かす向きの文言は矢印の上。
+   ・キャリッジの表示 (上段の左。rev.71): ベッド・選針区間・ポイントカム・カーソルの上に、キャリッジの絵を、止まっていればいる側の
+     端、動いていれば中央に置き、動かす向きの矢印と文言 (矢印の上) を出す。絵の位置のアニメーションはしない (rev.70 までは針位置を
+     追って動かしていたが、動き出しで行き先の端へ飛んでから戻ることがあった)。止まってから T5_REST_MS までは移動中のまま。
+     選針しているときはキャリッジをそのパスの糸色で塗る。
      T5_CARRIAGE_ANIM = false では代わりに大きな矢印と「右から左へ動かす」などの文言、その下にキャリッジの位置を出す。
    ・段・パス・状態 (上段の右): 段 (3 倍)・パスの糸色見本・パスの順の色チップ・状態・目数など。編み込み前は案内の文。
    ・パターン (中段): いちばん上が次に編む段 (先読みの先頭)、その下へ編み終えた段 (履歴) を新しい順に並べ、編むたびに
      下へ流す (編み機の編み地と同じ向き。rev.69。T5_PAT_NEWEST_TOP = false なら rev.68 と同じく次に編む段がいちばん下で、
      編み終えた段を上へ積む)。次に編む段に黄色の枠 (一時停止・編み直しの間は「元の段」)、編み直している段にマゼンタの
      太い枠を描く。段に触れるとその段から編み直す (一時停止中か送信していないとき)。戻せるのは画面に出ている段まで。
-   ・ボタン: 下の段 (停止／再開・空通し・開始側・音量−・音量＋・WiFi 設定・切断) と、右端の編み直し (上から 進める▲・
+   ・ボタン: 下の段 (停止／再開・空通し・空通し位置・編直し位置・消去・音量−・音量＋・切断。rev.72) と、右端の編み直し (上から 進める▲・
      戻す▼・やめる。マゼンタの枠が動く向きの矢印。rev.68 の並び (T5_PAT_NEWEST_TOP = false) は 戻す▲・進める▼・やめる)。
-     WiFi 設定と切断は T5_HOLD_MS の長押し。押せないボタンは灰色。 */
+     消去と切断は T5_HOLD_MS の長押し (rev.72 で WiFi 設定のボタンは外した)。押せないボタンは灰色。 */
 #if defined(CONFIG_IDF_TARGET_ESP32P4) || !defined(ESP_PLATFORM)
 #define T5_FONT_L (&fonts::efontJA_24)     // Tab5 (とホストの試験) は 24px の日本語フォント
 #else
@@ -2223,12 +2288,7 @@ static void t5DrawHeader() {
   else                               snprintf(b, sizeof(b), "WiFi disconnected");
   t5Txt(c, 250, 10, T5_COL_SUB, 1, b);
   snprintf(b, sizeof(b), TR(T5_CLIENTS), g_clients);
-  t5Txt(c, 740, 10, COL_TXT, 1, b);
-  if (g_carriage) {
-    snprintf(b, sizeof(b), TR(T5_SIDE), g_side ? TR(T_END_L) : TR(T_END_R));
-    c.fillRoundRect(880, 6, t5W(c, 1, b) + 20, 32, 6, g_side ? COL_RDY : COL_STOP);
-    t5Txt(c, 890, 10, COL_BG, 1, b);
-  }
+  t5Txt(c, 740, 10, COL_TXT, 1, b);                         // 空通しの開始側の札は rev.74 でやめた
   snprintf(b, sizeof(b), TR(T5_VOL), g_volLv, VOL_LEVELS);
   t5Txt(c, 1070, 10, COL_TXT, 1, b);
   t5Txt(c, T5_W - 8 - t5W(c, 1, FW_REV, T5_FONT_S), 14, T5_COL_SUB, 1, FW_REV, T5_FONT_S);
@@ -2237,11 +2297,11 @@ static void t5DrawHeader() {
 }
 
 // ---- 方向表示とベッド (キャリッジのアニメーション)
-struct T5Car { bool init, ginit, hasFrom; float pos, from, cx, gFrom, gTo; int8_t move; int16_t count; uint32_t gT0; };
+struct T5Car { int8_t move; };              // 最後に動いた向き 1 左へ / 2 右へ (rev.71。位置を追うのはやめた)
 T5Car    g_t5c = {};
 uint32_t g_t5TopSig = 0;                   // 前に描いたときの状態 (変わらず、絵も止まっていれば描かない)
 
-// 描いたら true。戻り値の glide = キャリッジの絵がまだ移っている (次のコマも描く)
+// 描いたら true。戻り値の glide = 次のコマも描くか調べる (止まってから T5_REST_MS たつまで)
 static bool t5DrawTop(uint32_t now, bool force, bool& glide) {
   Snap s = snap();
   const bool ok = s.ok && (s.ph == ce::PH_READY || s.ph == ce::PH_KNIT);
@@ -2256,51 +2316,43 @@ static bool t5DrawTop(uint32_t now, bool force, bool& glide) {
   const int W = T5_TOP_W, mx = 60;                          // 上段の左 (rev.68b: 横いっぱいから左側へ縮めた)
   const float span = (float)(W - 2 * mx), step = span / (float)(d1 - d0);
   auto X = [&](float v) { return mx + (v - d0) * step; };
-  const bool startL = g_side == 1;
-  const int move = g_moving ? (s.dir < 0 ? 1 : 2) : 0;      // 今の動き 0 停止 / 1 左へ / 2 右へ (STATUS [3] と同じ)
+  const bool startL = s.outDir > 0;                         // 空通しを左端から始めた (PC1.. は往路で出会った順。rev.74 から動かした向きで決まる)
+  T5Car& T = g_t5c;
+  /* rev.71: キャリッジの絵は動かさない (位置のアニメーションをやめた)。止まっていればいる側の端、動いていればベッドの中央に置き、
+     向きは矢印と文言だけで出す。止まってから T5_REST_MS までは移動中のまま (一息ついただけで端へ飛ばない)。
+     rev.70 までは針位置を追って絵を動かしていたが、動き出した直後や途中で止まったときに行き先の端へ飛び、針位置が分かると
+     途中へ戻る、というように左右へ飛んでいた */
+  const bool movNow = carMoving();
+  const bool busy = movNow || (g_lastMoveMs && now - g_lastMoveMs < T5_REST_MS);
+  if (movNow) T.move = s.dir < 0 ? 1 : 2;                   // 最後に動いた向き (止まった直後もこの向きで出す)
+  const int move = busy ? T.move : 0;                       // 今の動き 0 停止 / 1 左へ / 2 右へ
   const int8_t nm = nextMove(s);
   const int next = nm < 0 ? 1 : (nm > 0 ? 2 : 0);           // 次に動かす向き (STATUS [4])
   const int sideN = s.lastDir < 0 ? 1 : (s.lastDir > 0 ? 0 : 2);   // いる側 0 右端 / 1 左端 / 2 不明 (STATUS [2])
   const int ph = s.ph, cnt = s.k > 0 ? s.k : 0;
   const bool moving = move > 0;
   const bool calStop = !moving && cnt > 0 && (ph == ce::PH_OUT || ph == ce::PH_BACK);
+  /* 左右どちらへ動かしてもよい (rev.74): 空通し待ちと、編み直しの最初のパスを待っている間 (止まっているとき) */
+  const bool eitherWay = !moving && !calStop && (ph == ce::PH_PLACE || (ph >= ce::PH_READY && s.repWait));
   const int dirN = moving ? move : calStop ? (ph == ce::PH_OUT ? 3 - (next ? next : 1) : 0) : next;
-  // キャリッジの針位置 (CarriageBed の trk と同じ)
-  T5Car& T = g_t5c;
-  float posN;
-  if (ok && s.qOk) posN = s.q;
-  else if (moving) {
-    if (!T.hasFrom || T.move != move || cnt < T.count) { T.from = T.init ? T.pos : (move == 2 ? d0 : d1); T.hasFrom = true; }
-    posN = T.from + (move == 2 ? 1 : -1) * cnt;
-  } else posN = sideN == 1 ? d0 : sideN == 0 ? d1 : (T.init ? T.pos : (d0 + d1) / 2.0f);
-  if (posN < d0) posN = (float)d0;
-  if (posN > d1) posN = (float)d1;
-  T.pos = posN; T.init = true; T.move = moving ? (int8_t)move : 0; T.count = moving ? (int16_t)cnt : 0;
-  if (!moving) T.hasFrom = false;
   const int cw = 116, ch = 42;
-  float tx = X(posN);
+  float tx = moving || sideN == 2 ? X((d0 + d1) / 2.0f) : X(sideN == 1 ? d0 : d1);
   if (tx < cw / 2 + 2) tx = cw / 2 + 2;
   if (tx > W - cw / 2 - 2) tx = W - cw / 2 - 2;
-  if (!T.ginit) { T.cx = T.gFrom = T.gTo = tx; T.ginit = true; T.gT0 = now; }
-  if (tx != T.gTo) { T.gFrom = T.cx; T.gTo = tx; T.gT0 = now; }
-  float kk = (float)(now - T.gT0) / (float)T5_GLIDE_MS;
-  if (kk > 1.0f) kk = 1.0f;
-  if (kk < 0.0f) kk = 0.0f;
-  T.cx = T.gFrom + (T.gTo - T.gFrom) * kk;
-  glide = T5_CARRIAGE_ANIM && kk < 1.0f;                   // 方向表示のときは絵を動かさない
-  const int cx = (int)(T.cx + 0.5f);
+  glide = busy && !movNow;                                  // 止まって T5_REST_MS たつまで描き直しの判定を続ける
+  const int cx = (int)(tx + 0.5f);
   // 文言 (SRパタコンの bed.* と同じ)
   char lab[96];
   auto lrW = [&](bool left) { return left ? TR(T_SIDE_L) : TR(T_SIDE_R); };
-  const char* endW = startL ? TR(T_END_L) : TR(T_END_R);
   if (moving)                    snprintf(lab, sizeof(lab), TR(T5_BED_MOVING), lrW(dirN == 1));
   else if (calStop)              { if (ph == ce::PH_OUT) snprintf(lab, sizeof(lab), TR(T5_BED_OUTSTOP), lrW(dirN != 1), lrW(dirN == 1));
                                    else snprintf(lab, sizeof(lab), "%s", TR(T5_BED_RETSTOP)); }
-  else if (ph == ce::PH_PLACE)   snprintf(lab, sizeof(lab), TR(T5_BED_CAL1), endW, lrW(dirN == 1));
+  else if (ph == ce::PH_PLACE)   snprintf(lab, sizeof(lab), "%s", TR(T5_BED_CAL1));     // 左右どちらからでも (rev.74)
   else if (ph == ce::PH_OUT)     snprintf(lab, sizeof(lab), TR(T5_BED_CALOUT), lrW(dirN == 1));
   else if (ph == ce::PH_BACK)    snprintf(lab, sizeof(lab), TR(T5_BED_CALRET), lrW(dirN == 1));
+  else if (ph >= ce::PH_READY && s.repWait) snprintf(lab, sizeof(lab), "%s", TR(T5_BED_REWANY));   // 編み直し: 左右どちらからでも (rev.74)
   else if (ph >= ce::PH_READY)   snprintf(lab, sizeof(lab), TR(T5_BED_MOVE), dirN == 1 ? TR(T5_BED_RL) : dirN == 2 ? TR(T5_BED_LR) : "");
-  else                           snprintf(lab, sizeof(lab), TR(T5_BED_START), endW);
+  else                           snprintf(lab, sizeof(lab), "%s", TR(T5_BED_START));
   const uint16_t col = moving ? T5_COL_MOVE : (ph >= ce::PH_PLACE && ph <= ce::PH_BACK) ? T5_COL_CURSOR : T5_COL_CAM;
   char sub[48] = "";                                        // 方向表示の 2 行目: キャリッジの位置
   if (!T5_CARRIAGE_ANIM) {
@@ -2310,7 +2362,7 @@ static bool t5DrawTop(uint32_t now, bool force, bool& glide) {
   // 変わっていなければ描かない
   uint32_t sig = 2166136261UL;
   auto mix = [&](int32_t v) { sig = (sig ^ (uint32_t)v) * 16777619UL; };
-  if (T5_CARRIAGE_ANIM) { mix(cx); mix(nwin); mix(s.lo[0]); mix(s.hi[0]); mix(s.lo[1]); mix(s.hi[1]); mix(s.bound); mix(s.bcno); mix(g_side); }
+  if (T5_CARRIAGE_ANIM) { mix(cx); mix(nwin); mix(s.lo[0]); mix(s.hi[0]); mix(s.lo[1]); mix(s.hi[1]); mix(s.bound); mix(s.bcno); mix(startL); }
   mix(dirN); mix(ph); mix(moving); mix(ok); mix(calStop); mix(g_lang);
   for (const char* p = lab; *p; p++) mix(*p);
   for (const char* p = sub; *p; p++) mix(*p);
@@ -2323,6 +2375,7 @@ static bool t5DrawTop(uint32_t now, bool force, bool& glide) {
     // 方向表示: 大きな矢印と文言、その下にキャリッジの位置
     const int ah = 84, ay0 = 18;
     if (dirN == 1 || dirN == 2) t5Arrow(c, 16, ay0, 240, ah, dirN, col);
+    else if (eitherWay) { t5Arrow(c, 16, ay0, 112, ah, 1, col); t5Arrow(c, 144, ay0, 112, ah, 2, col); }   // 左右どちらへでも (rev.74)
     else c.fillRoundRect(96, ay0 + 14, 72, ah - 28, 10, col);   // 動かさない (判定待ち)
     float lsz = t5Fit(c, lab, W - 280 - 8, 2.0f);
     t5Txt(c, 276, ay0 + (ah - (int)(24 * lsz)) / 2, col, lsz, lab);
@@ -2380,9 +2433,21 @@ static bool t5DrawTop(uint32_t now, bool force, bool& glide) {
     t5Arrow(c, axl, cy + ch / 2 - 12, L, 24, dirN, col);
     int lx = t5Clamp(axl + L / 2 - lw / 2, 4, W - 4 - lw);
     t5Txt(c, lx, 4, col, lsz, lab);
+  } else if (eitherWay) {
+    /* 空通し待ち・編み直しの最初のパス (rev.74): 左右どちらへ動かしてもよいので、場所のある側に矢印を出し、文言はキャリッジの上の中央に置く
+       (いる側が分からないとキャリッジはベッドの中央) */
+    for (int dn = 1; dn <= 2; dn++) {
+      int room = dn == 1 ? cx - cw / 2 - 12 : W - (cx + cw / 2) - 12;
+      if (room < 40) continue;
+      int L = t5Clamp(room, 40, 200), ax0 = dn == 1 ? cx - cw / 2 - 8 : cx + cw / 2 + 8;
+      t5Arrow(c, dn == 1 ? ax0 - L : ax0, cy + ch / 2 - 12, L, 24, dn, col);
+    }
+    t5Txt(c, t5Clamp(cx - lw / 2, 4, W - 4 - lw), 4, col, lsz, lab);
   } else {
     bool nearR = cx > W / 2;
-    t5Txt(c, nearR ? cx - cw / 2 - 10 - lw : cx + cw / 2 + 10, cy + (ch - 24) / 2, col, lsz, lab);
+    int lx = nearR ? cx - cw / 2 - 10 - lw : cx + cw / 2 + 10;
+    if (lx < 4 || lx + lw > W - 4) t5Txt(c, t5Clamp(cx - lw / 2, 4, W - 4 - lw), 4, col, lsz, lab);   // 横に入らなければ上の中央 (rev.74)
+    else t5Txt(c, lx, cy + (ch - 24) / 2, col, lsz, lab);
   }
   c.pushSprite(0, T5_TOP_Y);
   return true;
@@ -2554,10 +2619,6 @@ static void t5DrawInfo(const Snap& s) {
     const char* l1 = ""; uint16_t c1 = COL_RUN;
     if (!g_carriage) {
       l1 = g_state == S_RUN ? "RUN" : g_state == S_READY ? "READY" : g_state == S_STOPPED ? "STOP" : "WAIT"; c1 = COL_RDY;
-    } else if (s.rep && repDirOff(s)) {                       // キャリッジが反対側の端 (rev.70)
-      const char* e = repDirOff(s) < 0 ? TR(T_END_R) : TR(T_END_L);
-      snprintf(b, sizeof(b), TR(T_K_REWFROM), e, e); l1 = b; c1 = T5_COL_PAUSE;
-    } else if (s.rep && (s.warn & ce::W_REPDIR)) { l1 = TR(T_K_REWDIR); c1 = T5_COL_PAUSE;
     } else if (s.rep) {
       snprintf(b2, sizeof(b2), TR(T5_REW_BACK), histBandsIn(s.repPos, s.repEnd));
       snprintf(b, sizeof(b), "%s  %s  ", TR(T5_ST_REWIND), b2);
@@ -2580,7 +2641,6 @@ static void t5DrawInfo(const Snap& s) {
     const char* L[4] = { "", "", "", "" };
     uint16_t C[4] = { COL_TXT, COL_TXT, COL_TXT, COL_LINE };
     const int8_t nx = nextMove(s);
-    const char* end = g_side ? TR(T_END_L) : TR(T_END_R);
     char x1[96], x2[96], x3[128];
     if (g_carAsk) {
       L[0] = TR(IN_PULL_ENABLE ? T_C_L1 : T_C_L1P); L[1] = TR(T_C_L2);
@@ -2594,10 +2654,9 @@ static void t5DrawInfo(const Snap& s) {
       L[3] = x1;
     } else switch (s.ph) {
       case ce::PH_UNCAL:
-        L[0] = TR(T_U_L1); snprintf(x1, sizeof(x1), TR(T5_U_L2), end); L[1] = x1; break;
-      case ce::PH_PLACE:
-        snprintf(x1, sizeof(x1), TR(T_P_L1), end); L[0] = x1;
-        snprintf(x2, sizeof(x2), TR(T_P_L2), nx < 0 ? TR(T_DIR_L) : TR(T_DIR_R)); L[1] = x2;
+        L[0] = TR(T_U_L1); L[1] = TR(T5_U_L2); break;
+      case ce::PH_PLACE:                                   // 左右どちらからでも (rev.74)
+        L[0] = TR(T_P_L1); L[1] = TR(T_P_L2);
         if (s.err) { snprintf(x3, sizeof(x3), TR(T_P_ERR), calErrText(s.err)); L[2] = x3; C[2] = COL_CLIP; }
         break;
       case ce::PH_OUT: case ce::PH_BACK:
@@ -2627,8 +2686,11 @@ static void t5DrawInfo(const Snap& s) {
 
 // ---- ボタン
 /* B5_REWBACK = 戻す (1 段古い段から編み直す)、B5_REWFWD = 進める (1 段新しい段へ)。番号はシリアルの [T5] btn と同じ (7・8・9)。
-   B5_PATCLR = 覚えているパターンと表示の消去 (長押し。rev.70)。番号 10 で、画面では音量＋と WiFi 設定の間 */
-enum : uint8_t { B5_MAIN, B5_CAL, B5_SIDE, B5_VOLDN, B5_VOLUP, B5_WIFI, B5_BYE, B5_REWBACK, B5_REWFWD, B5_REWCANCEL, B5_PATCLR, B5_N };
+   B5_PATCLR = 覚えているパターンと表示の消去 (長押し。rev.70)。番号 10 で、画面では音量−の左 (rev.72。rev.70・71 は音量＋の右)。
+   B5_WIFI (5) は rev.72 で、B5_SIDE (2 = 空通し位置) と B5_REWSIDE (11 = 編直し位置) は rev.74 で画面から外した (WiFi 設定は起動時に
+   画面を押したまま・シリアルの setup。空通しの開始側と編み直しの端は決めず、キャリッジを動かした向きで決める)。番号はほかのボタンの
+   ためにそのまま残し、幅 0 (出さない・押せない) にする */
+enum : uint8_t { B5_MAIN, B5_CAL, B5_SIDE, B5_VOLDN, B5_VOLUP, B5_WIFI, B5_BYE, B5_REWBACK, B5_REWFWD, B5_REWCANCEL, B5_PATCLR, B5_REWSIDE, B5_N };
 struct T5BtnGeo { int16_t x, y, w, h; uint8_t lp; };       // lp = 長押しで働く
 static const int T5_BTN_TOP = T5_BTN_Y + 4, T5_BTN_HH = T5_BTN_H - 10;
 static const int T5_REW_BH = (T5_MID_H - 24) / 3;          // 編み直しのボタン 1 つの高さ (= 136)
@@ -2638,17 +2700,20 @@ static const int T5_REW_Y1 = T5_MID_Y, T5_REW_Y2 = T5_MID_Y + T5_REW_BH + 12;   
 static const int T5_REWBACK_Y = T5_PAT_NEWEST_TOP ? T5_REW_Y2 : T5_REW_Y1, T5_REWFWD_Y = T5_PAT_NEWEST_TOP ? T5_REW_Y1 : T5_REW_Y2;
 static const uint8_t T5_ICON_UP = 3, T5_ICON_DN = 4;
 static const uint8_t T5_REWBACK_ICON = T5_PAT_NEWEST_TOP ? T5_ICON_DN : T5_ICON_UP, T5_REWFWD_ICON = T5_PAT_NEWEST_TOP ? T5_ICON_UP : T5_ICON_DN;
-/* 下の段 (rev.70 で 8 個にした): 停止／再開 196 px、ほかは 144 px を 8 px あけて並べる (停止／再開・空通し・開始側・音量−・
-   音量＋・消去・WiFi 設定・切断。rev.69 までは停止／再開 284 px・ほか 152 px の 7 個) */
-static const int T5_BW = 144;
-#define T5_BX(k) ((int16_t)(212 + (k) * (T5_BW + 8)))    // 停止／再開の右の k 番めのボタンの左端
+/* 下の段 (rev.74): 停止／再開 264 px、ほかは 192 px を 8 px あけて並べる (停止／再開・空通し・消去・音量−・音量＋・切断の 6 個)。
+   rev.74 で「空通し位置」と「編直し位置」を外した。rev.72・73 は停止／再開 196 px・ほか 144 px の 8 個 (空通しの右に空通し位置・編直し位置)。
+   rev.72 で「編直し位置」を足し、「WiFi 設定」を外し、「消去」を音量−の左へ移した。rev.70・71 は同じ幅で 音量＋ の右に消去、
+   その右に WiFi 設定があり、rev.69 までは停止／再開 284 px・ほか 152 px の 7 個 */
+static const int T5_BW = 192, T5_MAIN_W = 264;
+#define T5_BX(k) ((int16_t)(8 + T5_MAIN_W + 8 + (k) * (T5_BW + 8)))   // 停止／再開の右の k 番めのボタンの左端
 static const T5BtnGeo T5_BTNS[B5_N] = {
-  {    8, T5_BTN_TOP, 196, T5_BTN_HH, 0 }, { T5_BX(0), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { T5_BX(1), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 },
-  { T5_BX(2), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { T5_BX(3), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { T5_BX(5), T5_BTN_TOP, T5_BW, T5_BTN_HH, 1 },
-  { T5_BX(6), T5_BTN_TOP, T5_BW, T5_BTN_HH, 1 },
+  {    8, T5_BTN_TOP, T5_MAIN_W, T5_BTN_HH, 0 }, { T5_BX(0), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { 0, 0, 0, 0, 0 },
+  { T5_BX(2), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { T5_BX(3), T5_BTN_TOP, T5_BW, T5_BTN_HH, 0 }, { 0, 0, 0, 0, 0 },
+  { T5_BX(4), T5_BTN_TOP, T5_BW, T5_BTN_HH, 1 },
   { T5_REW_X, T5_REWBACK_Y, T5_REW_W, T5_REW_BH, 0 }, { T5_REW_X, T5_REWFWD_Y, T5_REW_W, T5_REW_BH, 0 },
   { T5_REW_X, T5_MID_Y + 2 * (T5_REW_BH + 12), T5_REW_W, T5_MID_H - 2 * (T5_REW_BH + 12), 0 },
-  { T5_BX(4), T5_BTN_TOP, T5_BW, T5_BTN_HH, 1 },
+  { T5_BX(1), T5_BTN_TOP, T5_BW, T5_BTN_HH, 1 },
+  { 0, 0, 0, 0, 0 },
 };
 int8_t   g_t5Down = -1;                     // 押しているボタン
 uint32_t g_t5DownMs = 0;
@@ -2661,9 +2726,8 @@ static int t5RewBackIndex(const T5Bands& B) {
   return (B.rep && B.iRep < 0) || i >= B.n || B.b[i].s >= B.b[i].e ? -1 : i;
 }
 static void t5BtnView(uint8_t id, const Snap& s, const T5Bands& B, T5BtnView& v) {
-  static char sideBuf[24], volBuf[16];
+  static char volBuf[16];
   v = { "", "", true, COL_RDY, 0 };
-  const bool calBusy = s.ph == ce::PH_OUT || s.ph == ce::PH_BACK;
   switch (id) {
     case B5_MAIN:
       if (!g_carriage)      { v = { TR(T5_B_PAUSE), "", false, COL_LINE, 1 }; }
@@ -2678,26 +2742,23 @@ static void t5BtnView(uint8_t id, const Snap& s, const T5Bands& B, T5BtnView& v)
       else if (g_carAsk)    v = { TR(T5_B_CANCEL), "", true, COL_RDY, 0 };
       else                  v = { TR(T5_B_CAL), "", !g_sending, COL_RDY, 0 };
       break;
-    case B5_SIDE:
-      snprintf(sideBuf, sizeof(sideBuf), "%s", g_side ? TR(T_END_L) : TR(T_END_R));
-      v = { TR(T5_B_SIDE), sideBuf, g_carriage && !g_sending && !calBusy && !g_carAsk, g_side ? COL_RDY : COL_STOP, 0 };
-      break;
     case B5_VOLDN: case B5_VOLUP:
       snprintf(volBuf, sizeof(volBuf), "%u/%u", g_volLv, VOL_LEVELS);
       v = { TR(id == B5_VOLDN ? T5_B_VOLDN : T5_B_VOLUP), volBuf, true, COL_RDY, 0 };
       break;
-    case B5_WIFI: v = { TR(T5_B_WIFI), TR(T5_B_HOLD), !g_sending && g_state != S_RUN, COL_RDY, 0 }; break;
     case B5_BYE:  v = { TR(T5_B_BYE), TR(T5_B_HOLD), true, COL_CLIP, 0 }; break;
     case B5_PATCLR:                                        // 覚えているパターンと表示を消す (長押し。rev.70)
-      v = { TR(T5_B_PATCLR), TR(T5_B_PATCLR2), !g_sending && !s.bound, COL_CLIP, 0 };
+      v = { TR(T5_B_PATCLR), TR(T5_B_PATCLR2), !s.bound || s.hold, COL_CLIP, 0 };   // 送信中も押せる (編んだ段だけ消す。rev.72)。一時停止中は区間の中でも (rev.73)
       break;
     case B5_REWBACK: {
-      bool en = g_carriage && s.ok && (s.hold || !g_sending) && !s.bound && t5RewBackIndex(B) >= 0;
+      /* 一時停止中は、キャリッジが区間の中で止まっていても (ポイントカムの間でリリースした) 押せる。選針していたパスはやめる (rev.73。
+         rev.72 までは区間を抜けるまで押せず、リリースして数えずに外へ出すと押せないままだった) */
+      bool en = g_carriage && s.ok && (s.hold || !g_sending) && t5RewBackIndex(B) >= 0;
       v = { TR(T5_B_REWBACK), (g_sending && !s.hold) ? TR(T5_B_REWHINT) : "", en, T5_COL_REW, T5_REWBACK_ICON };   // 送信中は「停止してから」
       break;
     }
-    case B5_REWFWD:    v = { TR(T5_B_REWFWD), "", g_carriage && s.rep && !s.bound, T5_COL_REW, T5_REWFWD_ICON }; break;
-    case B5_REWCANCEL: v = { TR(T5_B_REWCANCEL), "", g_carriage && s.rep && !(s.bound && s.bRep), T5_COL_REW, 0 }; break;
+    case B5_REWFWD:    v = { TR(T5_B_REWFWD), "", g_carriage && s.rep, T5_COL_REW, T5_REWFWD_ICON }; break;   // 編み直しの間は一時停止中 (rev.73)
+    case B5_REWCANCEL: v = { TR(T5_B_REWCANCEL), "", g_carriage && s.rep, T5_COL_REW, 0 }; break;
     default: break;
   }
 }
@@ -2707,7 +2768,7 @@ static void t5DrawBtn(M5Canvas& c, int x, int y, int w, int h, const T5BtnView& 
   c.drawRoundRect(x, y, w, h, 10, ac);
   c.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 9, ac);
   if (prog > 0) c.fillRect(x + 6, y + h - 10, (int)((w - 12) * (prog > 1 ? 1 : prog)), 5, ac);   // 長押しの進み
-  const bool two = v.l2 && v.l2[0];
+  const bool two = (v.l2 && v.l2[0]) || v.mk >= 0;
   const float sz = big ? (two ? 1.25f : 1.75f) : 1.0f;      // 停止／再開は大きく (ボタンを低くしたので 1.75 倍)
   int iconW = 0;
   if (v.icon == 1 || v.icon == 2) iconW = big ? 44 : 28;
@@ -2731,7 +2792,17 @@ static void t5DrawBtn(M5Canvas& c, int x, int y, int w, int h, const T5BtnView& 
     c.fillTriangle(bx, by, bx, by + bh, bx + bh * 3 / 4, by + bh / 2, ac);
   }
   t5Txt(c, tx, ty, tc, fz, v.l1);
-  if (two) t5TxtC(c, x + w / 2, ty + th + 2, v.en ? T5_COL_SUB : T5_COL_OFF, 1, v.l2, T5_FONT_S);
+  const uint16_t sc = v.en ? T5_COL_SUB : T5_COL_OFF;
+  if (v.mk >= 0) {                                         // 「l2 ■ l2b」(■ は押せないときも色のまま。位置が一目で分かるように。rev.72)
+    const char* a = v.l2 ? v.l2 : ""; const char* b2 = v.l2b ? v.l2b : "";
+    const int sq = 16, gp = 4, wa = a[0] ? t5W(c, 1, a, T5_FONT_S) : 0, wb = b2[0] ? t5W(c, 1, b2, T5_FONT_S) : 0;
+    const int tot = wa + (wa ? gp : 0) + sq + (wb ? gp : 0) + wb, sy = ty + th + 2;
+    int sx = x + (w - tot) / 2;
+    if (wa) { t5Txt(c, sx, sy, sc, 1, a, T5_FONT_S); sx += wa + gp; }
+    c.fillRect(sx, sy + 1, sq, sq, (uint16_t)v.mk);
+    sx += sq + gp;
+    if (wb) t5Txt(c, sx, sy, sc, 1, b2, T5_FONT_S);
+  } else if (two) t5TxtC(c, x + w / 2, ty + th + 2, sc, 1, v.l2, T5_FONT_S);
 }
 static void t5DrawButtons(const Snap& s) {
   static T5Bands B;
@@ -2742,6 +2813,7 @@ static void t5DrawButtons(const Snap& s) {
   for (uint8_t i = 0; i < B5_N; i++) {
     T5BtnView v; t5BtnView(i, s, B, v);
     const T5BtnGeo& g = T5_BTNS[i];
+    if (g.w <= 0) continue;                                // 外したボタン (WiFi 設定。rev.72)
     bool down = g_t5Down == (int8_t)i;
     float prog = (down && g.lp && !g_t5LongFired) ? (float)(now - g_t5DownMs) / (float)T5_HOLD_MS : 0.0f;
     if (i >= B5_REWBACK && i <= B5_REWCANCEL) t5DrawBtn(t5Rew, g.x - T5_REW_X, g.y - T5_MID_Y, g.w, g.h, v, down, prog, false);
@@ -2786,35 +2858,35 @@ static void t5Tick() {
 }
 
 // ---- 空通しと編み込みの制御 -----------------------------------------------------
-static void startCalibration(uint8_t side) {
-  g_side = side ? 1 : 0;
+/* 空通しを始める。開始側は指定しない (rev.74): キャリッジをポイントカムの外に置いて、左右どちらかへ動かした向きが往路。
+   案内は音声 35「キャリッジをポイントカムの外に置いて、空通ししてください。」(rev.73 までは開始側を言う 01／02) */
+static void startCalibration() {
   g_carAsk = false;                                      // 接続確認の問い合わせは終わり (rev.53)
   g_appLost = false;                                     // 本体のボタンで始めたときはアプリなしで案内する
-  saveSide(g_side);
   portENTER_CRITICAL(&g_mux);
   g_eng.stopKnit();
-  g_eng.startCal(g_side);
+  g_eng.startCal();
   portEXIT_CRITICAL(&g_mux);
   onsOff();
   g_sending = false;
   g_voice.clear();
-  g_voice.say(g_side ? V_PLACE_L : V_PLACE_R);
+  g_voice.say(V_PLACE);
   g_dirty = true;
   sendStatus(true);
-  SLOGF("[CAL] start from %s end\n", g_side ? "LEFT" : "RIGHT");
+  SLOGLN("[CAL] start (from either end)");
 }
 
 /* 空通しを始める前にキャリッジの接続を確かめる (rev.53)。確かめられれば (または ignore なら) 始めて true。
    確かめられなければ「接続確認を無視して空通しするか」を LCD とアプリ (STATUS [11] bit2) で尋ねて false。
    尋ねている間にキャリッジを確かめられたら、そのまま空通しを始める (watchCarriage)。 */
-static bool requestCalibration(uint8_t side, bool ignore) {
+static bool requestCalibration(bool ignore) {
   if (!CARRIAGE_CHECK || ignore || g_carOk) {
     if (ignore && !g_carOk) SLOGLN("[CAR] not detected: calibration started anyway (ignored)");
-    startCalibration(side);
+    startCalibration();
     return true;
   }
   bool first = !g_carAsk;
-  g_carAsk = true; g_carAskSide = side ? 1 : 0;
+  g_carAsk = true;
   if (first) {
     M5.Speaker.tone(500, 250, 1);
     SLOGF("[CAR] not detected (%s): ask to ignore (A = ignore / B = cancel)\n",   // 判定に合わせる (rev.64)
@@ -2865,8 +2937,7 @@ static void evaluateCal() {
     if (e & ce::E_NO_CURSOR)    g_voice.say(V_NO_CURSOR);
     if (e & ce::E_MULTI_CURSOR) g_voice.say(V_MULTI_CURSOR);
     if (e & ce::E_NO_CAM)       g_voice.say(V_NO_CAM);
-    g_voice.say(V_CAL_NG);
-    g_voice.say(g_side ? V_PLACE_L : V_PLACE_R);
+    g_voice.say(V_CAL_NG);                     // 06「…もう一度、空通ししてください。」(rev.74 から置き場所の案内は続けない)
   }
   g_dirty = true;
   sendStatus(true);
@@ -2888,16 +2959,30 @@ static void stopKnitting(bool say) {
    いない案内を捨てる。キャリッジ未確認の問い合わせもやめる */
 /* M5キャリコンが覚えているパターン (編み直しの履歴・先読みのキュー・LCD の合成図に使うパス) を消し、表示しているパターンも
    消す (rev.70)。SRパタコンとの接続を解除したとき (releaseCal) と、本体の「消去」(Tab5 の長押しのボタン・シリアルの patclear。
-   表示専用の機種は Tab5 の「表示クリア」・Core2 の A も)。送信中と、キャリッジが区間で選針している間は消さない */
+   表示専用の機種は Tab5 の「表示クリア」・Core2 の A も)。キャリッジが区間で選針している間は消さない。送信中は編んだ段だけ消す (rev.72) */
 static bool clearPatternMem(const char* by) {
-  if (g_sending) { SLOGF("[PAT] clear refused (%s): sending\n", by); M5.Speaker.tone(500, 120, 1); return false; }
+  if (g_sending) {
+    /* 送信中 (一時停止中を含む。rev.72): 編んだ段 (履歴) だけを消す。先読みのキューは SRパタコンが ACK を待っているので残し、
+       次に編む段は表示に残る。rev.70・71 は送信中は消さなかった (ボタンが灰色で、押しても画面のパターンが残った) */
+    portENTER_CRITICAL(&g_mux);
+    bool ok = g_eng.clearHist();
+    portEXIT_CRITICAL(&g_mux);
+    if (!ok) { SLOGF("[PAT] clear refused (%s): carriage in the window\n", by); M5.Speaker.tone(500, 120, 1); return false; }
+    g_rewDone = false;
+    g_voice.drop(V_REW_PLACE);
+    resetPattern();
+    g_dirty = true; g_t5PatDirty = true; g_t5BtnDirty = true;
+    SLOGF("[PAT] cleared knitted rows (%s): sending, queue kept\n", by);
+    sendStatus(true);
+    return true;
+  }
   portENTER_CRITICAL(&g_mux);
   bool ok = g_eng.clearPatterns();
   portEXIT_CRITICAL(&g_mux);
   if (!ok) { SLOGF("[PAT] clear refused (%s): carriage in the window\n", by); M5.Speaker.tone(500, 120, 1); return false; }
   clearPassBuf();
   g_lastRow = -1; g_lastPass = 0; g_lastColor = 0; g_lastDesignNo = 0; g_rewDone = false;
-  g_voice.drop(V_REW_FROM_R); g_voice.drop(V_REW_FROM_L);
+  g_voice.drop(V_REW_PLACE);
   resetPattern();
   g_dirty = true; g_t5PatDirty = true; g_t5BtnDirty = true;
   SLOGF("[PAT] cleared (%s)\n", by);
@@ -2967,7 +3052,8 @@ static void processEvents() {
     portEXIT_CRITICAL(&g_mux);
     if (!got) break;
     switch (e.type) {
-      case ce::EV_WRONG_DIR:  g_voice.say(V_WRONG_DIR); g_voice.say(g_side ? V_PLACE_L : V_PLACE_R); break;
+      case ce::EV_OUT_START:                                  // 往路を動かし始めた (向きが変わってやり直したときも。rev.74)
+        SLOGF("[CAL] out: from the %s end\n", e.arg < 0 ? "right" : "left"); break;
       case ce::EV_BACK_START: g_voice.say(e.arg < 0 ? V_BACK_L : V_BACK_R); break;
       case ce::EV_CAL_END:    evaluateCal(); break;
       case ce::EV_TRAV:       if (VOICE_EACH_PASS && g_sending) g_voice.say(e.arg < 0 ? V_LEFT : V_RIGHT); break;
@@ -2985,18 +3071,26 @@ static void processEvents() {
       case ce::EV_SYNC:       g_voice.say(V_SYNC); SLOGF("[KNIT] position off (j=%d) -> voice 15\n", e.arg); break;   // 送信中だけ (rev.69)
       case ce::EV_BIND_REP:                                   // 編み直し: 履歴のパスで選針を始めた (rev.68)
         if (ctrl & 8) M5.Speaker.tone(2000, 150, 1);
-        SLOGF("[REW] bind hist %lu row %d\n", (unsigned long)rp, e.arg);
+        {                                                     // 進む向きと、前に編んだ向き (違ってもそのまま編む。rev.72)
+          int8_t was = g_eng.histHas(rp) ? histAt(rp).tdir : 0, now = g_eng.dir;
+          SLOGF("[REW] bind hist %lu row %d %s%s\n", (unsigned long)rp, e.arg, now < 0 ? "LEFT" : "RIGHT",
+                was && was != now ? " (was knit the other way)" : "");
+        }
         break;
       case ce::EV_REP_DONE:   SLOGF("[REW] done row %d -> next hist %lu (end %lu)\n", e.arg, (unsigned long)rp, (unsigned long)re); break;
-      case ce::EV_REP_DIR:                                    // 編み直し: パスを編んだ向きと違うので選針しなかった (rev.70)
-        g_voice.say(V_WRONG_DIR);
-        SLOGF("[REW] wrong direction: hist %lu was knit %s -> not selected (move to the end)\n", (unsigned long)rp, e.arg < 0 ? "LEFT" : "RIGHT");
+      case ce::EV_RETRAV:                                     // 区間の外で止まってから同じ向き (rev.73)
+        SLOGF("[KNIT] new pass in the same direction (%s): position set again at the point cam\n", e.arg < 0 ? "LEFT" : "RIGHT");
         break;
-      case ce::EV_REP_END:                                    // 元の段まで編み直した: 一時停止のまま再開を待つ
+      case ce::EV_REP_END:                                    // 元の段まで編み直した
         SLOGF("[REW] caught up at hist %lu: back at the row\n", (unsigned long)re);
-        g_rewDone = true;
-        g_voice.say(V_REW_DONE);
-        if (REWIND_AUTO_RESUME) devResume("auto");
+        /* REWIND_AUTO_RESUME (rev.71 から既定): 送信中ならそのまま再開する (音声 26「パターン送信を再開します」だけ。27 の
+           「再開できます」は言わない)。送信していないとき (SRパタコンでストップしてから編み直した) は、一時停止を解いて音声 27 */
+        if (REWIND_AUTO_RESUME && g_sending) devResume("auto");
+        else {
+          g_rewDone = true;
+          g_voice.say(V_REW_DONE);
+          if (REWIND_AUTO_RESUME) devResume("auto");
+        }
         sendStatus(true);
         break;
       default: break;
@@ -3040,7 +3134,7 @@ static void watchCarriage() {
   first = false;
   if (g_carOk && g_carAsk) {                          // 問い合わせ中につながった: そのまま空通しを始める
     SLOGLN("[CAR] detected while asking: start calibration");
-    startCalibration(g_carAskSide);
+    startCalibration();
   }
 }
 
@@ -3076,8 +3170,8 @@ static void setMainClient(uint8_t num) {
     g_appLost = false; g_linkDrop = false; g_byeClient = -1; g_lostWait = false;
     memset(g_lastStatus, 0xFF, sizeof(g_lastStatus));      // 新しい相手には必ず STATUS を送る
     if (g_carriage) {
-      g_voice.say(V_CONNECT);
-      if (lost && g_eng.phase == ce::PH_PLACE) g_voice.say(g_side ? V_PLACE_L : V_PLACE_R);   // 空通し待ちの続き
+      g_voice.say(V_CONNECT);                              // rev.72・73 はこのあとに空通し位置・編直し位置 (音声 30〜34) を続けた (rev.74 でやめた)
+      if (lost && g_eng.phase == ce::PH_PLACE) g_voice.say(V_PLACE);   // 空通し待ちの続き
     }
     g_dirty = true;
   }
@@ -3226,14 +3320,14 @@ static void onStop(uint8_t num) {
   SLOGLN("[STOP] -> STOPPED");
 }
 
-// CALIB [04][開始側 0=右端 / 1=左端]: 空通しを始める (proto v3)
+// CALIB [04][開始側][フラグ]: 空通しを始める (proto v3)。開始側のバイトは rev.74 から読まない (古いアプリとの互換のため残す。
+// キャリッジを動かした向きで決まり、STATUS [5] で返す)
 static void onCalib(uint8_t num, const uint8_t* p, size_t len) {
   if (!g_carriage) return;                                   // 表示専用 (v2) では使わない
   setMainClient(num);
-  uint8_t side = (len >= 2 && p[1]) ? 1 : 0;
   uint8_t flags = len >= 3 ? p[2] : 0;                      // rev.53: bit0 = 接続確認を無視 / bit1 = 問い合わせをやめる
   if (flags & CALIB_CANCEL_CAR) { cancelCarAsk("app"); return; }
-  if (!requestCalibration(side, (flags & CALIB_IGNORE_CAR) != 0)) sendNak(num, NAK_NO_ROW, NAK_NO_CAR);
+  if (!requestCalibration((flags & CALIB_IGNORE_CAR) != 0)) sendNak(num, NAK_NO_ROW, NAK_NO_CAR);
 }
 
 static void onHello(uint8_t num) {
@@ -3375,11 +3469,14 @@ static bool validHost(const char* h) {
 }
 
 static String g_netOptions;                         // 検索した SSID の <option> 群
+static String g_scanSsids[PORTAL_MAX_NETS];         // 一覧に出した SSID (入力した SSID の照合用。rev.75)
+static int    g_nScan = 0;
 
 static void scanNetworks() {
   // AP を保ったままでも検索できるが、接続中の端末が一瞬切れることがある
   int n = WiFi.scanNetworks();
   String opts; int shown = 0;
+  g_nScan = 0;
   for (int i = 0; i < n && shown < PORTAL_MAX_NETS; i++) {
     String ssid = WiFi.SSID(i);
     if (!ssid.length()) continue;                   // ステルス
@@ -3389,10 +3486,79 @@ static void scanNetworks() {
     String e = htmlEsc(ssid);
     opts += "<option value=\"" + e + "\">" + e + " (" + String(WiFi.RSSI(i)) + "dBm" +
             (WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? ", open" : "") + ")</option>";
+    g_scanSsids[g_nScan++] = ssid;
     shown++;
   }
   WiFi.scanDelete();
   g_netOptions = opts;
+}
+
+/* 入力した SSID が一覧にない名前で、前後の空白と大文字・小文字の違いを除くと一覧の 1 件だけに合うときは、一覧の名前にする (rev.75)。
+   スマホのキーボードは入力欄の先頭を大文字にしたり、候補の確定で後ろに空白を入れたりするため、手で打った SSID が
+   一文字違いになって接続できなかった。一覧にない名前 (ステルス・圏外) はそのまま使う */
+static String matchScanned(const String& in) {
+  for (int i = 0; i < g_nScan; i++) if (g_scanSsids[i] == in) return in;
+  String t = in; t.trim();
+  int hit = -1;
+  for (int i = 0; i < g_nScan; i++) {
+    if (!g_scanSsids[i].equalsIgnoreCase(t)) continue;
+    if (hit >= 0) return in;                        // 大文字・小文字だけ違う名前が 2 つ以上 → 決められない
+    hit = i;
+  }
+  return hit >= 0 ? g_scanSsids[hit] : in;
+}
+
+// ---- WiFi の接続に失敗した理由 (rev.75) ----------------------------------------
+/* ESP32 コアの出来事 ARDUINO_EVENT_WIFI_STA_DISCONNECTED で届く理由 (wifi_err_reason_t。番号は ESP-IDF の値で、
+   コアの版 (2.0.x・3.x・4.x) によらず同じ) を受け取り、起動中の LCD と設定ポータル (LCD・設定ページ) に出す。
+   rev.74 までは理由を見ず、1 回 6 秒で切り直していたので、繋がらない原因が分からなかった。 */
+static volatile uint16_t g_wifiReason  = 0;          // この試行で届いた最後の理由 (0 = まだない)
+static volatile uint8_t  g_wifiReasonN = 0;          // この試行で届いた数
+static WifiFail g_candFail[2]   = { WF_NONE, WF_NONE };   // 候補 (g_cands) ごとの最後の試行の結果
+static uint16_t g_candReason[2] = { 0, 0 };
+
+static void onWifiDisc(arduino_event_id_t, arduino_event_info_t info) {
+  uint16_t r = info.wifi_sta_disconnected.reason;
+  if (r == 8) return;                                // WIFI_REASON_ASSOC_LEAVE: こちらから切った (試行の切り替え)
+  g_wifiReason = r ? r : 1;
+  if (g_wifiReasonN < 255) g_wifiReasonN = g_wifiReasonN + 1;
+}
+
+static WifiFail wifiFailKind(uint16_t r) {
+  switch (r) {
+    case 0:   return WF_TIMEOUT;                     // 理由が届かないまま時間切れ
+    case 201: case 212: return WF_NO_AP;             // NO_AP_FOUND・NO_AP_FOUND_IN_RSSI_THRESHOLD
+    case 210: case 211: return WF_SECURITY;          // NO_AP_FOUND_W_COMPATIBLE_SECURITY・NO_AP_FOUND_IN_AUTHMODE_THRESHOLD (WPA・WEP)
+    case 2: case 15: case 23: case 202: case 204:    // AUTH_EXPIRE・4WAY_HANDSHAKE_TIMEOUT・802_1X_AUTH_FAILED・AUTH_FAIL・HANDSHAKE_TIMEOUT
+              return WF_AUTH;
+    default:  return WF_OTHER;
+  }
+}
+// 待たずに次の試行へ進む理由か。コアが繰り返さない理由 (210・211・202) は 1 回、コアが 1 回やり直す理由は 2 回で決める
+static bool wifiFailFinal(uint16_t r, uint8_t n) {
+  if (!n) return false;
+  WifiFail k = wifiFailKind(r);
+  if (k == WF_SECURITY || r == 202) return true;
+  return (k == WF_NO_AP || k == WF_AUTH) && n >= 2;
+}
+static const char* wifiFailLcd(WifiFail k) {         // LCD は英数字だけ (Font0)
+  switch (k) {
+    case WF_NO_AP:    return "SSID not found (2.4GHz?)";
+    case WF_SECURITY: return "security not supported";
+    case WF_AUTH:     return "auth failed (password?)";
+    case WF_TIMEOUT:  return "no answer (timeout)";
+    case WF_OTHER:    return "connect failed";
+    default:          return "";
+  }
+}
+static const char* wifiFailMsg(WifiFail k) {         // 設定ページ (表示言語)
+  switch (k) {
+    case WF_NO_AP:    return TR(P_WF_NO_AP);
+    case WF_SECURITY: return TR(P_WF_SECURITY);
+    case WF_AUTH:     return TR(P_WF_AUTH);
+    case WF_TIMEOUT:  return TR(P_WF_TIMEOUT);
+    default:          return TR(P_WF_OTHER);
+  }
 }
 
 static const char PORTAL_CSS[] PROGMEM =
@@ -3422,6 +3588,17 @@ static String portalPage(const String& msg, bool isErr) {
   h += TR(P_H1);
   h += F("</h1>");
   if (msg.length()) h += String("<p class=") + (isErr ? "err" : "ok") + ">" + htmlEsc(msg) + "</p>";
+  /* 起動時に試して繋がらなかった接続先と理由 (rev.75) */
+  for (int i = 0; i < g_nCands && i < 2; i++) {
+    if (g_candFail[i] == WF_NONE) continue;
+    h += F("<p class=err>");
+    h += TR(P_LAST_FAIL);
+    h += htmlEsc(g_cands[i].ssid);
+    h += F(" &mdash; ");
+    h += wifiFailMsg(g_candFail[i]);
+    if (g_candReason[i]) { h += TR(P_WF_CODE); h += String((unsigned)g_candReason[i]); h += F(")"); }
+    h += F("</p>");
+  }
   h += F("<p class=note>");
   h += TR(P_SAVED_NET);
   h += g_cfg.ssid[0] ? htmlEsc(g_cfg.ssid) : String(TR(P_NONE));
@@ -3440,19 +3617,22 @@ static String portalPage(const String& msg, bool isErr) {
   h += TR(P_PICK);
   h += F("</option>");
   h += g_netOptions;
-  h += F("</select><input id=s name=ssid maxlength=32 required placeholder='");
+  /* スマホのキーボードが先頭を大文字にしたり綴りを直したりしないようにする (rev.75。SSID・パスワード・ホスト名) */
+  h += F("</select><input id=s name=ssid maxlength=32 required autocapitalize=off autocorrect=off spellcheck=false "
+         "autocomplete=off placeholder='");
   h += TR(P_SSID_PH);
   h += F("' value=\"");
   h += htmlEsc(g_cfg.ssid);
   h += F("\"><label>");
   h += TR(P_PASS);
-  h += F("</label><input name=pass type=password maxlength=63 autocomplete=off placeholder='");
+  h += F("</label><input name=pass type=password maxlength=63 autocomplete=off autocapitalize=off autocorrect=off "
+         "spellcheck=false placeholder='");
   h += g_cfg.pass[0] ? TR(P_PASS_KEEP) : TR(P_PASS_LEN);
   h += F("'><div class=chk><input type=checkbox name=open id=o><label for=o style='margin:0'>");
   h += TR(P_OPEN);
   h += F("</label></div><label>");
   h += TR(P_HOST);
-  h += F("</label><input name=host maxlength=32 required "
+  h += F("</label><input name=host maxlength=32 required autocapitalize=off autocorrect=off spellcheck=false autocomplete=off "
          "pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' value=\"");
   h += htmlEsc(g_cfg.host);
   h += F("\"><button>");
@@ -3565,6 +3745,9 @@ static void runPortal(const char* reason) {
     lastActive = millis();
     NetConfig c = g_cfg;
     String ssid = server.arg("ssid"), pass = server.arg("pass"), host = server.arg("host");
+    String typed = ssid;
+    ssid = matchScanned(ssid);                      // 大文字・小文字と前後の空白だけ違えば一覧の名前にする (rev.75)
+    if (ssid != typed) SLOGF("[PORTAL] ssid \"%s\" -> \"%s\" (scan list)\n", typed.c_str(), ssid.c_str());
     bool open = server.hasArg("open");
     host.trim(); host.toLowerCase();
     String err;
@@ -3638,6 +3821,7 @@ static void runPortal(const char* reason) {
 // "onsidle <ms>" で選針出力を L にするまでの時間を一時的に変える (0 = 使わない。保存しない。rev.67)
 // "pause" / "resume" で本体の一時停止と再開、"rewind <段>" で元の段からその段数戻して編み直す、"rewind cancel" でやめる、
 // "hist" で履歴を出す (rev.68。Tab5 は画面のボタンでも同じことができる)
+// (rev.72・73 の "rside" (編み直し側)・"cside" (空通しの開始側) は rev.74 でなくした)
 static bool serialSetupRequested() {
   static char line[32]; static int n = 0;
   /* 開いていない USB シリアル (HWCDC。SERIAL_BAUD = 0 や M5Unified 0.3.x の既定) の available() は -1 を返すので、
@@ -3703,7 +3887,8 @@ void setup() {
 #endif
   /* 表示と操作のモード (rev.68): Tab5 は 1280×720 のタッチ画面、それ以外は 320×240 とボタン */
   g_ui = isTab5(M5.getBoard()) ? UI_TAB5 : UI_SMALL;
-  /* Tab5 は M5-Bus の 5V (28 番) を本体から出し、インタフェース基板とキャリッジのロジックへ供給する (TAB5_EXT5V_OUT) */
+  /* Tab5 の M5-Bus の 5V (28 番) の出力 (ロードスイッチ U26 の EN)。M132 から 5V を受けるので既定は切る
+     (TAB5_EXT5V_OUT = false。切っていれば 28 番からの逆流を止める) */
   if (g_ui == UI_TAB5) M5.Power.setExtOutput(TAB5_EXT5V_OUT);
   M5.Speaker.begin();
   g_volLv = loadVol();                               // 保存した音量 (なければ 8/10。rev.41)
@@ -3754,8 +3939,6 @@ void setup() {
   applySdChange();                                   // wifi.cnf が書き換わっていれば NVS の接続先を消す
   loadConfig();
   buildCandidates();
-  g_side = loadSide();                               // 空通しの開始側 (前回の設定)
-  g_eng.startSide = g_side; g_eng.expectDir = g_side ? 1 : -1;
 
   // 起動時に A ボタンを押していれば設定ポータル (CoreS3 は画面の左下、Tab5 は画面のどこかを押したまま)
   if (g_btnBarH) {
@@ -3790,8 +3973,8 @@ void setup() {
     mk(t5Inf, T5_INF_W, T5_TOP_H);
     mk(t5Btn, T5_W, T5_BTN_H);
     mk(t5Rew, T5_REW_W, T5_MID_H);
-    for (uint8_t i = 0; i < B5_N; i++)                 // ボタンの位置 (回帰試験がタッチする場所)
-      SLOGF("[T5] btn %u %d %d %d %d\n", (unsigned)i, T5_BTNS[i].x, T5_BTNS[i].y, T5_BTNS[i].w, T5_BTNS[i].h);
+    for (uint8_t i = 0; i < B5_N; i++)                 // ボタンの位置 (回帰試験がタッチする場所。幅 0 は外したボタン)
+      if (T5_BTNS[i].w > 0) SLOGF("[T5] btn %u %d %d %d %d\n", (unsigned)i, T5_BTNS[i].x, T5_BTNS[i].y, T5_BTNS[i].w, T5_BTNS[i].h);
     /* パターン: x y 幅 高さ 段番号の幅 マークの最大 段の最低 並び (1 = 最新の段が上・0 = 下。rev.69) 上の余白 */
     SLOGF("[T5] pat %d %d %d %d %d %d %d %d %d\n", T5_PAT_X, T5_MID_Y, T5_PAT_W, T5_MID_H, T5_GUT_W, T5_MARK_MAX, T5_ROW_MIN,
           T5_PAT_NEWEST_TOP ? 1 : 0, T5_PAT_NEWEST_TOP ? T5_PAT_PAD : 0);
@@ -3825,35 +4008,60 @@ void setup() {
   WiFi.setPins(BOARD_SDIO_ESP_HOSTED_CLK, BOARD_SDIO_ESP_HOSTED_CMD, BOARD_SDIO_ESP_HOSTED_D0, BOARD_SDIO_ESP_HOSTED_D1,
                BOARD_SDIO_ESP_HOSTED_D2, BOARD_SDIO_ESP_HOSTED_D3, BOARD_SDIO_ESP_HOSTED_RESET);
 #endif
-  WiFi.mode(WIFI_STA);
+  /* WiFi の接続 (rev.75)
+     ・ホスト名は STA を有効にする WiFi.mode の前に渡す。ESP32 コア (2.0.x・3.x・4.x) は mode で STA を有効にするときに
+       ホスト名を DHCP へ渡すので、mode のあとの setHostname は効かない (rev.74 まではルーターに esp32-XXXXXX と出ていた)。
+     ・接続先は ESP32 コアの NVS に書かない (persistent(false))。接続先は本体の NVS (knitctrl) と wifi.cnf で持つ。
+     ・切断の理由 (onWifiDisc) を受け取り、SSID が見つからない・パスワードが違うなどがはっきりしたら待たずに次へ進む。
+       理由は LCD と設定ポータル (LCD・設定ページ) に出す。1 回の待ち時間は 12 秒 (WIFI_TRY_TIMEOUT_MS。rev.74 は 6 秒) */
+  WiFi.persistent(false);
   WiFi.setHostname(g_cfg.host);
+  WiFi.mode(WIFI_STA);
+  WiFi.onEvent(onWifiDisc, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   bool connected = false;
   for (int t = 0; t < WIFI_TRIES && !connected; t++) {
-    const WifiCand& c = g_cands[t % g_nCands];       // 候補が 2 つなら交互
+    const int ci = t % g_nCands;                     // 候補が 2 つなら交互
+    const WifiCand& c = g_cands[ci];
     M5.Display.fillRect(0, 48 * k, SCR_W * k, 24 * k, COL_BG);
     M5.Display.setCursor(6 * k, 48 * k);
     M5.Display.printf("WiFi try %d/%d [%s]", t + 1, WIFI_TRIES, c.src);
     M5.Display.setCursor(6 * k, 60 * k);
     M5.Display.printf("%.40s ", c.ssid);
-    SLOGF("[WiFi] try %d/%d %s (%s)\n", t + 1, WIFI_TRIES, c.ssid, c.src);
+    SLOGF("[WiFi] try %d/%d %s (%s) host=%s\n", t + 1, WIFI_TRIES, c.ssid, c.src, g_cfg.host);
 
     WiFi.disconnect();
-    delay(100);
+    delay(200);                                      // こちらから切った出来事 (ASSOC_LEAVE) を先に済ませる
+    g_wifiReason = 0; g_wifiReasonN = 0;
     WiFi.begin(c.ssid, c.pass[0] ? c.pass : nullptr);
     uint32_t t0 = millis();
     while (millis() - t0 < WIFI_TRY_TIMEOUT_MS) {
       if (WiFi.status() == WL_CONNECTED) { connected = true; break; }
+      if (wifiFailFinal(g_wifiReason, g_wifiReasonN)) break;   // 繋がらないことがはっきりした
       M5.update();
       onsIdleCheck();                                // 選針出力の待機 (rev.67)
       if (bootHoldPressed()) runPortal("requested: BtnA");
       if ((millis() - t0) % 500 < 50) M5.Display.print(".");
       delay(50);
     }
+    if (!connected) {
+      uint16_t r = g_wifiReason;
+      g_candFail[ci] = wifiFailKind(r);
+      g_candReason[ci] = r;
+      SLOGF("[WiFi] failed %s: %s (reason %u, %u events)\n", c.ssid, wifiFailLcd(g_candFail[ci]), (unsigned)r, (unsigned)g_wifiReasonN);
+      M5.Display.fillRect(0, 90 * k, SCR_W * k, 10 * k, COL_BG);   // 理由 (rev.75)
+      M5.Display.setTextColor(COL_STOP, COL_BG);
+      M5.Display.setCursor(6 * k, 90 * k);
+      M5.Display.printf("%s r=%u", wifiFailLcd(g_candFail[ci]), (unsigned)r);
+      M5.Display.setTextColor(COL_TXT, COL_BG);
+    }
   }
 
   if (!connected) {
     SLOGF("[WiFi] connect failed (%d tries)\n", WIFI_TRIES);
-    runPortal("WiFi connect failed");                // 戻らない
+    /* ポータルの LCD に、最初の候補 (本体に保存した接続先があればそれ) の理由を出す */
+    static char why[64];
+    snprintf(why, sizeof(why), "WiFi failed: %s r=%u", wifiFailLcd(g_candFail[0]), (unsigned)g_candReason[0]);
+    runPortal(why);                                  // 戻らない
   }
   WiFi.setAutoReconnect(true);
   /* Tab5 の WiFi は ESP32-C6 を SDIO でつなぐ ESP-Hosted。省電力 (modem sleep) を切って、接続の受け付けを遅らせない
@@ -3878,8 +4086,8 @@ void setup() {
   drawStatus();
   if (g_ui == UI_TAB5) { g_t5PatDirty = true; t5Tick(); }
   if (g_carriage) g_voice.say(V_BOOT);
-  SLOGF("[BOOT] carriage=%s side=%s sd=%s lang=%s\n", g_carriage ? "on" : "off (display only)",
-                g_side ? "LEFT" : "RIGHT", g_sdMounted ? "yes" : "no", g_lang == LANG_EN ? "en" : "ja");
+  SLOGF("[BOOT] carriage=%s sd=%s lang=%s\n", g_carriage ? "on" : "off (display only)",
+                g_sdMounted ? "yes" : "no", g_lang == LANG_EN ? "en" : "ja");
 }
 
 /* 本体の A+C 長押し: SRパタコンとのリンクを切る (rev.37)。切断要求 [85] を送り、すぐ「SRパタコン接続待ち」にする。
@@ -3948,25 +4156,17 @@ static void t5Fire(uint8_t id) {
   if (!v.en) { M5.Speaker.tone(500, 60, 1); return; }
   switch (id) {
     case B5_MAIN:
-      if (g_carAsk) requestCalibration(g_carAskSide, true);
+      if (g_carAsk) requestCalibration(true);
       else if (s.hold) devResume("touch");
       else devPause("touch");
       break;
     case B5_CAL:
       if (!g_carriage) clearPatternMem("touch");          // 表示専用: 表示 (履歴) を消す
       else if (g_carAsk) cancelCarAsk("touch");
-      else requestCalibration(g_side, false);
+      else requestCalibration(false);
       break;
-    case B5_SIDE: {
-      uint8_t ph = g_eng.phase;
-      g_side ^= 1;
-      if (ph == ce::PH_PLACE) startCalibration(g_side);
-      else { saveSide(g_side); sendStatus(true); }
-      break;
-    }
     case B5_VOLDN: stepVol(-1); break;
     case B5_VOLUP: stepVol(+1); break;
-    case B5_WIFI:  onsOff(); webSocket.close(); runPortal("requested (touch)"); break;
     case B5_BYE:   kickApp(); break;
     case B5_REWBACK: t5RewStep(+1); break;
     case B5_REWFWD:  t5RewStep(-1); break;
@@ -3976,7 +4176,7 @@ static void t5Fire(uint8_t id) {
   }
   g_dirty = true; g_t5BtnDirty = true;
 }
-/* タッチ: ボタンは離したときに働く (押した場所と同じボタンの上で離したとき)。WiFi 設定と切断は T5_HOLD_MS 押し続けたとき。
+/* タッチ: ボタンは離したときに働く (押した場所と同じボタンの上で離したとき)。消去と切断は T5_HOLD_MS 押し続けたとき。
    パターンの段は、押した場所からあまり動かさずに離したとき */
 static void t5HandleTouch() {
   if (!M5.Touch.getCount()) return;
@@ -4019,24 +4219,16 @@ static void handleButtons() {
   bool waiting = appWaiting();
   if (g_carriage && g_carAsk) {
     /* キャリッジ未確認の問い合わせ (rev.53): A = 接続確認を無視して空通し / B = やめる */
-    if (aClick) requestCalibration(g_carAskSide, true);
+    if (aClick) requestCalibration(true);
     if (M5.BtnB.wasPressed()) cancelCarAsk("button B");
   } else if (g_carriage && waiting) {
     /* SRパタコン接続待ち: A = 空通し / B = 音量を下げる / C = 音量を上げる (rev.41) */
-    if (aClick) requestCalibration(g_side, false);
+    if (aClick) requestCalibration(false);
     if (M5.BtnB.wasPressed()) stepVol(-1);
     if (cClick) stepVol(+1);
   } else if (g_carriage) {
-    // A: 空通しを始める (キャリッジの接続を確かめてから。rev.53) / B: 空通しの開始側を切り替える (送信中は受け付けない)
-    if (aClick && !g_sending) requestCalibration(g_side, false);
-    if (M5.BtnB.wasPressed() && !g_sending) {
-      uint8_t ph = g_eng.phase;
-      if (ph != ce::PH_OUT && ph != ce::PH_BACK && ph != ce::PH_EVAL) {
-        g_side ^= 1;
-        if (ph == ce::PH_PLACE) startCalibration(g_side);
-        else { saveSide(g_side); g_dirty = true; sendStatus(true); }
-      }
-    }
+    // A: 空通しを始める (キャリッジの接続を確かめてから。rev.53)。B は使わない (rev.73 までは空通しの開始側の切り替え)
+    if (aClick && !g_sending) requestCalibration(false);
   } else if (aClick) {
     clearPatternMem("button A");                   // 表示専用: A = 表示クリア (覚えているパターンも消す。rev.70)
   }

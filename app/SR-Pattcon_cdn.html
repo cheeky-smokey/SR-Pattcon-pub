@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SRパタコン rev.65</title>
+<title>SRパタコン rev.74</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
 <script type="importmap">
@@ -145,26 +145,28 @@ const I18N = {
     "kc.warn.4": "針の位置がずれています(空通しをやり直してください)",
     "kc.cur.unit": "目",
     "kc.cur.none": "なし",
-    "kc.guide.none": "開始側を選んで「空通し」を押してください",
-    "kc.guide.p0": "開始側を選んで「空通し」を押してください（機器の A ボタンでも始められます）",
+    "kc.guide.none": "「空通し」を押してください",
+    "kc.guide.p0": "「空通し」を押してください（機器の A ボタンでも始められます）",
     "kc.guide.p1": "キャリッジを{end}に置いて、{lr}空通ししてください",
+    "kc.guide.p1any": "キャリッジをポイントカムの外に置いて、左右どちらかへ空通ししてください",
     "kc.guide.p2": "{side}端まで動かしてください",
     "kc.guide.p3": "{lr}戻してください",
     "kc.guide.p4": "空通しが済みました。スタートでパターン送信を始められます",
     "kc.guide.p5": "キャリッジを{lr}動かしてください",
     "kc.guide.noDev": "編み機コントローラーに接続してください（空通しのあとでスタートできます）",
     "kc.guide.v2": "表示専用の機器です（空通しなしで送ります）",
-    "bed.idle": "空通しは{from}から{to}へ",
+    "bed.idle": "空通しは左右どちらからでも",
     "bed.moving": "{d}へ移動中",
     "bed.calOutStop": "空通し 往路：{a}端まで来たら{b}へ戻す",
     "bed.calRetStop": "空通し 復路：判定中…",
     "bed.cal1": "空通し：{at}に置いて{d}へ",
+    "bed.cal1any": "空通し：左右どちらからでも",
     "bed.calOut": "空通し 往路：{d}端まで",
     "bed.calRet": "空通し 復路：{d}へ戻す",
     "bed.move": "{lr}動かす",
     "bed.rl": "右から左へ",
     "bed.lr": "左から右へ",
-    "bed.start": "空通しの開始位置（{at}）",
+    "bed.start": "空通ししてください",
     "bed.aria": "キャリッジ {label}",
     "bed.left": "◀ 左",
     "bed.right": "右 ▶",
@@ -190,7 +192,7 @@ const I18N = {
     "kc.err.noInvert": "多色パターンでは反転は使えません",
     "kc.err.lost": "転送中に接続が切れました",
     "kc.log.ackIgnored": "ACK {idx} 無視",
-    "kc.log.calib": "CALIB {side}から",
+    "kc.log.calib": "CALIB",
     "kc.log.disc": "切断要求",
     "kc.devName": "編み機 {ip}",
     "kc.scan.badSubnet": "サブネットは 192.168.1 のように3つの数字で指定してください",
@@ -262,14 +264,10 @@ const I18N = {
     "kc.dirUp": "上向き(段+)",
     "kc.dirDown": "下向き(段−)",
     "kc.from": "開始 {rp}",
-    "kc.startSide": "開始側",
-    "kc.btn.L": "左端",
-    "kc.btn.R": "右端",
-    "kc.sideTip": "空通しをキャリッジの{side}から始める",
     "kc.calTip.v2": "この機器は空通しに対応していません（表示専用）",
     "kc.calTip.connect": "編み機コントローラーに接続すると使えます",
     "kc.calTip.running": "送信中は空通しできません（ストップすると押せます）",
-    "kc.calTip": "キャリッジを往復させてポイントカムとカーソルの位置を確かめる。機器が表示と音声で案内します",
+    "kc.calTip": "キャリッジを往復させてポイントカムとカーソルの位置を確かめる（左右どちらの端からでもよい）。機器が表示と音声で案内します",
     "kc.calBusy": "空通し中…",
     "kc.calDone": "空通し ✓",
     "kc.calBtn": "空通し",
@@ -308,7 +306,7 @@ const I18N = {
     "kc.logEmpty": "— スタートで通信が始まります —",
     "kc.outTitle": "送信データ一覧（現設定で送る全フレーム）",
     "kc.more": "… 以降 {n} 段（全 {t} 段）",
-    "kc.protoNote": "ROW_DATA=[02 段番号LE kf ctrl dir 目数LE 目ビット列 パス番号 色番号]（末尾2byteはv2）。目ビットは左端(目1)=bit0・LSB→MSB。CALIB=[04 開始側]・BYE=[05]・STATUS=[84 …40byte]（v3）・切断要求=[85]。",
+    "kc.protoNote": "ROW_DATA=[02 段番号LE kf ctrl dir 目数LE 目ビット列 パス番号 色番号]（末尾2byteはv2）。目ビットは左端(目1)=bit0・LSB→MSB。CALIB=[04 開始側(読まない) フラグ]・BYE=[05]・STATUS=[84 …40byte]（v3）・切断要求=[85]。",
     "app.busy": "編み機へ転送中です。ストップしてからパターンを変更してください",
     "app.colorRaised": "図案に色{m}が入ったため、色数を{c}色（{p}パス）にしました",
     "say.alreadyBg": "このマスはすでに地色です",
@@ -725,26 +723,28 @@ const I18N = {
     "kc.warn.4": "The needle position is off (calibrate again)",
     "kc.cur.unit": " sts",
     "kc.cur.none": "none",
-    "kc.guide.none": "Choose the start side and press \"Calibrate\"",
-    "kc.guide.p0": "Choose the start side and press \"Calibrate\" (button A on the device also starts it)",
+    "kc.guide.none": "Press \"Calibrate\"",
+    "kc.guide.p0": "Press \"Calibrate\" (button A on the device also starts it)",
     "kc.guide.p1": "Place the carriage at the {end} and run the calibration pass {lr}",
+    "kc.guide.p1any": "Place the carriage outside the point cams and run the calibration pass either way",
     "kc.guide.p2": "Move it all the way to the {side} end",
     "kc.guide.p3": "Bring it back {lr}",
     "kc.guide.p4": "Calibration done. Press Start to begin sending the pattern",
     "kc.guide.p5": "Move the carriage {lr}",
     "kc.guide.noDev": "Connect to the controller (you can start after calibrating)",
     "kc.guide.v2": "Display-only device (sends without calibration)",
-    "bed.idle": "Calibrate from the {from} to the {to}",
+    "bed.idle": "Calibrate from either end",
     "bed.moving": "Moving {d}",
     "bed.calOutStop": "Outbound: go to the {a} end, then back {b}",
     "bed.calRetStop": "Return: checking…",
     "bed.cal1": "Calibrate: place at the {at}, go {d}",
+    "bed.cal1any": "Calibrate from either end",
     "bed.calOut": "Outbound: to the {d} end",
     "bed.calRet": "Return: back {d}",
     "bed.move": "Move {lr}",
     "bed.rl": "right to left",
     "bed.lr": "left to right",
-    "bed.start": "Calibration start ({at})",
+    "bed.start": "Please calibrate",
     "bed.aria": "Carriage {label}",
     "bed.left": "◀ Left",
     "bed.right": "Right ▶",
@@ -770,7 +770,7 @@ const I18N = {
     "kc.err.noInvert": "Invert is not available for multicolor patterns",
     "kc.err.lost": "Connection lost during transfer",
     "kc.log.ackIgnored": "ACK {idx} ignored",
-    "kc.log.calib": "CALIB from {side}",
+    "kc.log.calib": "CALIB",
     "kc.log.disc": "Disconnect req",
     "kc.devName": "Knitting machine {ip}",
     "kc.scan.badSubnet": "Enter the subnet as three numbers, like 192.168.1",
@@ -842,14 +842,10 @@ const I18N = {
     "kc.dirUp": "up (row+)",
     "kc.dirDown": "down (row−)",
     "kc.from": "From {rp}",
-    "kc.startSide": "Start side",
-    "kc.btn.L": "Left",
-    "kc.btn.R": "Right",
-    "kc.sideTip": "Start the calibration pass from the {side}",
     "kc.calTip.v2": "This device does not support calibration (display only)",
     "kc.calTip.connect": "Available after connecting to the controller",
     "kc.calTip.running": "Cannot calibrate while sending (stop first)",
-    "kc.calTip": "Move the carriage across and back to find the point cams and the cursor. The device guides you on screen and by voice",
+    "kc.calTip": "Move the carriage across and back to find the point cams and the cursor (from either end). The device guides you on screen and by voice",
     "kc.calBusy": "Calibrating…",
     "kc.calDone": "Calibrated ✓",
     "kc.calBtn": "Calibrate",
@@ -888,7 +884,7 @@ const I18N = {
     "kc.logEmpty": "— Communication begins with Start —",
     "kc.outTitle": "Outgoing data (all frames with the current settings)",
     "kc.more": "… {n} more rows ({t} rows total)",
-    "kc.protoNote": "ROW_DATA=[02 rowLE kf ctrl dir stitchesLE stitch-bits pass color] (last 2 bytes are v2). Stitch bits: left end (st 1) = bit0, LSB→MSB. CALIB=[04 start side], BYE=[05], STATUS=[84 …40 bytes] (v3), disconnect request=[85].",
+    "kc.protoNote": "ROW_DATA=[02 rowLE kf ctrl dir stitchesLE stitch-bits pass color] (last 2 bytes are v2). Stitch bits: left end (st 1) = bit0, LSB→MSB. CALIB=[04 start side (ignored) flags], BYE=[05], STATUS=[84 …40 bytes] (v3), disconnect request=[85].",
     "app.busy": "Sending to the knitting machine. Stop before changing the pattern",
     "app.colorRaised": (p) => `Color ${p.m} is now in the design, so the color count was set to ${p.c} (${p.p} ${plural(p.p, "pass", "passes")})`,
     "say.alreadyBg": "This cell is already the background color",
@@ -1284,9 +1280,9 @@ const DBLTAP_MS = 500;
 const DBLTAP_SLOP = 24;
 /* 画面に出す版表記。4形式(.tsx / .jsx / _cdn.html / _offline.html)のどれを開いているのか、
    また古いファイルが残っていないかを画面で見分けるために出す。機能を変えたら必ず更新する。 */
-const APP_REV = "rev.65";
+const APP_REV = "rev.74";
 /* 版の日付。APP_REV と一緒に更新する(ヘッダーの版表示のツールチップに出す) */
-const APP_DATE = "2026-11-18";
+const APP_DATE = "2026-12-06";
 const ctrlSymbol = (nib) => CTRL_SYM[(nib || 0) & 7] || "";
 /* 4bitニブルのビット順を反転(bit0<->bit3, bit1<->bit2)。U-BOX/PC10バイナリ<->内部表現の変換に使う。 */
 const nib4rev = (n) => (((n & 1) << 3) | ((n & 2) << 1) | ((n & 4) >> 1) | ((n & 8) >> 3)) & 0xf;
@@ -2341,7 +2337,9 @@ const KC_TAG = { MODE_ENTER: 0x01, ROW_DATA: 0x02, STOP: 0x03, CALIB: 0x04, BYE:
    ファームはパス番号・色番号を段位置(添字 mod N と dir)から求めた値と照合し、食い違えば NAK(code 3) を返す。 */
 /* プロトコル v3 (キャリッジ制御, 6.3.5〜6.3.6 / 6.9)。KnitCtrl_M5 が実機のキャリッジの信号を読んで選針するときの追加。
    READY [1] の版が 3 以上の機器は、空通し(往復)を済ませるまで編み込みを始められない(ROW_DATA に NAK code 4)。
-   CALIB  : [04][開始側 0=右端 / 1=左端] … 空通しを始める。機器は LCD と音声で置き場所と動かす向きを案内する。
+   CALIB  : [04][開始側][フラグ] … 空通しを始める。機器は LCD と音声で置き場所と動かす向きを案内する。
+            開始側は rev.74 の機器から読まない(キャリッジを最初に動かした向きで決まり、STATUS [5] で返す。
+            0 = 右端 / 1 = 左端 / 2 = まだ決まっていない)。古い機器のために 0 (右端) を送る。
    STATUS : [84] + 39byte … 機器が状態の変わるたびに送る(kcParseStatus)。キャリッジの位置・次に動かす向き・
             空通しの結果(選針区間・先行)・不一致の理由・空通しで検知したカーソルを、アプリと機器の両方で同じに
             把握するために使う。古い機器は 24 / 28byte で送るので、足りない項目は読まない。
@@ -2412,14 +2410,15 @@ const kcCurText = (c) => (c && c.list.length ? c.list.map((v, i) => (i === 0 ? "
 const kcCalOk = (st) => !!(st && st.calibrated && (st.phase === 4 || st.phase === 5));
 const kcDirText = (n) => (n === 1 ? tr("kc.dir.1") : n === 2 ? tr("kc.dir.2") : "");
 const kcArrow = (n) => (n === 1 ? "◀" : n === 2 ? "▶" : "・");
-/* 機器の LCD と同じ案内文(音声ガイドの内容)。st = STATUS、side = 選んでいる開始側("R"/"L") */
-function kcGuide(st, side) {
-  const end = tr(side === "L" ? "kc.side.1" : "kc.side.0");
+/* 機器の LCD と同じ案内文(音声ガイドの内容)。st = STATUS。
+   置き場所の案内 (段階 1): rev.74 の機器は開始側を指定しない (STATUS [5] = 2) ので「ポイントカムの外に置いて左右どちらかへ」。
+   rev.73 までの機器は [5] の開始側 (0 右端 / 1 左端) へ置いて決まった向きへ動かす */
+function kcGuide(st) {
   if (!st) return tr("kc.guide.none");
   const lr = kcDirText(st.next);
   switch (st.phase) {
     case 0: return tr("kc.guide.p0");
-    case 1: return tr("kc.guide.p1", { end, lr });
+    case 1: return st.start === 0 || st.start === 1 ? tr("kc.guide.p1", { end: tr(KC_SIDE[st.start]), lr }) : tr("kc.guide.p1any");
     case 2: return tr("kc.guide.p2", { side: tr(st.next === 1 ? "kc.lr.L" : "kc.lr.R") });
     case 3: return tr("kc.guide.p3", { lr });
     case 4: return tr("kc.guide.p4");
@@ -2439,7 +2438,7 @@ function kcPackRow(row) { // bit0=左端の目(目1)、各バイトLSB→MSB、1
 const kcFrameModeEnter = (w, rows, kf, passes = 1, pal = DEFAULT_PALETTE) => Uint8Array.from([KC_TAG.MODE_ENTER, ...kcU16(w), ...kcU16(rows), kf & 0xff, clamp(passes | 0, 1, MAX_PASS), ...kcPalBytes(pal)]);
 const kcFrameRow = (idx, row, kf, ctrl, dir, pno = 1, colorNo = 1) => Uint8Array.from([KC_TAG.ROW_DATA, ...kcU16(idx), kf & 0xff, ctrl & 0x0f, dir & 1, ...kcU16(row.length), ...kcPackRow(row), pno & 0xff, colorNo & 0xff]);
 const kcFrameStop = () => Uint8Array.from([KC_TAG.STOP]);
-/* CALIB [開始側][フラグ]。フラグ(rev.53): bit0 = キャリッジの接続確認を無視して始める / bit1 = 接続確認の問い合わせをやめる。
+/* CALIB [開始側][フラグ]。開始側は rev.74 の機器は読まない(古い機器のために "R" = 0 を送る)。フラグ(rev.53): bit0 = キャリッジの接続確認を無視して始める / bit1 = 接続確認の問い合わせをやめる。
    rev.52 までの機器はフラグを読まない(問い合わせもしない) */
 const KC_CALIB_IGNORE_CAR = 1, KC_CALIB_CANCEL_CAR = 2;
 const kcFrameCalib = (side, flags = 0) => Uint8Array.from([KC_TAG.CALIB, side === "L" ? 1 : 0, flags]);
@@ -2584,20 +2583,52 @@ function useGlide(target, ms = 280) {
   useEffect(() => () => cancelAnimationFrame(g.current.raf), []);
   return v;
 }
+/* キャリッジの針位置(カーソル基準)を決める (rev.71。CarriageBed の説明の規則)。T は直前の状態 { pos, move, k0, last, rest, from, ph } で、
+   ここで書き換える。i: moving・move(1 左へ / 2 右へ)・cnt(st.count)・ok(空通し済み)・pos(st.pos)・ph(段階)・side(0 右端 / 1 左端 / 2 不明)・d0・d1 */
+function kcCarriagePos(T, i) {
+  const { moving, move, cnt, ok, pos, ph, side, d0, d1 } = i;
+  const end = (sd) => (sd === 1 ? d0 : sd === 0 ? d1 : (d0 + d1) / 2);
+  let p;
+  if (moving) {
+    const sgn = move === 2 ? 1 : -1;
+    /* 動き出したときは、いま描いている位置から数え始める。st.count が止まる前の続き(同じトラバースの再開や、OCD が
+       切り替わる前の数目)なら止まったときの数から、数え直していれば 0 から数える。動いている間に向きが変わった・
+       数え直した(新しいトラバース)ときも、いま描いている位置から 0 で数え始める */
+    if (T.from == null) { T.from = T.pos != null ? T.pos : (move === 2 ? d0 : d1); T.k0 = cnt >= (T.rest || 0) ? (T.rest || 0) : 0; }
+    else if (T.move !== move || cnt < T.last) { T.from = T.pos != null ? T.pos : T.from; T.k0 = 0; }
+    const target = ok && pos != null ? pos : ok ? T.from : T.from + sgn * Math.max(0, cnt - T.k0);
+    const cur = T.pos != null ? T.pos : target;
+    p = sgn > 0 ? Math.max(cur, target) : Math.min(cur, target);   // 進行方向の逆へは戻さない
+    T.last = cnt; T.rest = cnt;
+  } else {
+    if (ok && pos != null) p = pos;
+    /* 空通し待ち(いる側 = 機器が数えた最後の向き。rev.73 までの機器は開始側を「いる側」にした)と、空通しが済んだとき
+       (復路で開始側の端に戻っている)は「いる側」の端。分からなければ中央 */
+    else if (ph === 1 || T.pos == null || (ph === 4 && (T.ph === 2 || T.ph === 3))) p = end(side);
+    else p = T.pos;
+    T.from = null;
+  }
+  p = Math.min(d1, Math.max(d0, p));
+  T.pos = p; T.move = moving ? move : 0; T.ph = ph;
+  return p;
+}
 /* キャリッジ表示(パターンの上)。編み機のベッドを横長に描き、キャリッジがいまどこにあるか、
    次に右から左へ / 左から右へ動かすのかを矢印で示す。空通しが済んでいれば、選針区間・ポイントカム(PC1..)・
    カーソル(目1)をカーソル基準の針位置で並べる。
    ─ キャリッジの位置 (rev.39) ─
    キャリッジは実際にいる場所に置き、矢印はそこから動かす向きへ出す。右へ動かす指示は「ベッドの左側に置いたキャリッジ + 右矢印」、
-   左へ動かす指示は「右側 + 左矢印」になる。位置はつねに連続させ、動いている間は左右の端へ飛ばさない:
+   左へ動かす指示は「右側 + 左矢印」になる。位置はつねに連続させ、左右へ飛ばさない (rev.71。kcCarriagePos):
    ・機器が針位置を合わせられているとき(st.pos) … その針位置
-   ・動いていて針位置がまだ分からないとき(空通しの往路・復路、トラバースの出だし) … 動き出した位置から、
-     このトラバースで数えた針(st.count)ぶん進行方向へ進める
-   ・止まっていて針位置が分からないとき … いる側の端(st.side: 右端 / 左端)
-   以前は動き出した瞬間に機器の「いる側」(最後に動いた向き)が行き先の端へ切り替わり、右へ動かすとすぐ右端に描かれて、
-   針位置が分かると途中へ戻る、というように左右へ飛んでいた。描く位置は useGlide でなめらかに移す。
+   ・動いていて針位置がまだ分からないとき … 空通し済みなら今の位置のまま(区間に入って針位置が分かるまで端で待つ)。空通しの前
+     (往路・復路)は、動き出した位置から、動き出してから数えた針(st.count の増え)ぶん進行方向へ進める
+   ・止まっていて針位置が分からないとき … 今の位置のまま。空通し待ちと最初(位置がまだない)はいる側の端(st.side。不明なら中央)
+   ・動いている間は進行方向の逆へは戻さない(推定より針位置が遅れていれば、追いつくまで待つ)
+   rev.70 までは、止まっていて針位置が分からないと「いる側」(最後に動いた向き)の端へ置いていたので、動き出した瞬間
+   (機器の「いる側」は行き先に変わっている)や途中で一息ついたときに行き先の端へ飛び、針位置が分かると途中へ戻っていた。
+   また、動き出した位置から st.count ぶん進めていたが、st.count は OCD が切り替わるまでの数目は前のトラバースの続きを数える
+   ので、出だしで大きく進んでいた。描く位置は useGlide でなめらかに移す。
    mode: "live" = 空通しのできる機器(v3)または模擬サーバ / "none" = 未接続 / "v2" = 表示専用の機器 */
-function CarriageBed({ st, calSide, mode }) {
+function CarriageBed({ st, mode }) {
   const boxRef = useRef(null);
   const W = Math.max(260, useWidth(boxRef, 640)), H = 100, mx = 80;
   const ok = mode === "live" && kcCalOk(st);
@@ -2610,44 +2641,35 @@ function CarriageBed({ st, calSide, mode }) {
   }
   const span = W - 2 * mx, step = span / (d1 - d0);
   const X = (v) => mx + (v - d0) * step;
-  const startL = (mode === "live" && st ? st.start === 1 : calSide === "L");
   const live = mode === "live" && !!st;
+  /* 空通しを左端から始めた (ポイントカムの番号の順)。rev.74 の機器は動かした向きで決まり、まだなら 2 */
+  const startL = live && st.start === 1;
+  const startKnown = live && (st.start === 0 || st.start === 1);
   const moving = live && st.move > 0;
   const ph = live ? st.phase : -1;
   const cnt = live ? Math.max(0, st.count | 0) : 0;
   /* 空通しの往路・復路で動いたあと止まったとき。機器は向きが変わるまで往路・復路のままなので、次の向きは
      往路なら戻る向き(往路の端まで来たら戻す)、復路なら判定待ち(止まって 1.5 秒で判定する)として出す */
   const calStop = live && !moving && cnt > 0 && (ph === 2 || ph === 3);
-  /* 動かす向き: 移動中はその向き、止まっていれば次に動かす向き。未接続なら空通しの往路の向き */
-  const dirN = !live ? (startL ? 2 : 1) : moving ? st.move : calStop ? (ph === 2 ? 3 - (st.next || 1) : 0) : st.next;
+  /* 動かす向き: 移動中はその向き、止まっていれば次に動かす向き。未接続なら矢印なし(空通しは左右どちらからでもよい。rev.74) */
+  const dirN = !live ? 0 : moving ? st.move : calStop ? (ph === 2 ? 3 - (st.next || 1) : 0) : st.next;
   /* いる側の端(止まっているとき): 0 右端 / 1 左端 / 2 不明 */
-  const sideN = live ? st.side : (startL ? 1 : 0);
+  const sideN = live ? st.side : 2;
   const cw = 72, ch = 26, cy = 6;
-  /* キャリッジの針位置(カーソル基準)。trk に直前の位置と動きを覚え、動き出した位置から数える */
-  const trk = useRef({ pos: null, move: 0, count: 0, from: null });
-  const T = trk.current;
-  let posN;
-  if (!live) posN = startL ? d0 : d1;
-  else if (ok && st.pos != null) posN = st.pos;
-  else if (moving) {
-    /* 新しいトラバース(向きが変わった・数え直した)は、いま描いている位置から数え始める */
-    if (T.from == null || T.move !== st.move || cnt < T.count) T.from = T.pos != null ? T.pos : (st.move === 2 ? d0 : d1);
-    posN = T.from + (st.move === 2 ? 1 : -1) * cnt;
-  } else posN = sideN === 1 ? d0 : sideN === 0 ? d1 : (T.pos != null ? T.pos : (d0 + d1) / 2);
-  posN = Math.min(d1, Math.max(d0, posN));
-  T.pos = posN; T.move = moving ? st.move : 0; T.count = moving ? cnt : 0;
-  if (!moving) T.from = null;
+  /* キャリッジの針位置(カーソル基準)。trk に直前の位置と動きを覚える (rev.71。kcCarriagePos) */
+  const trk = useRef({ pos: null, move: 0, k0: 0, last: 0, rest: 0, from: null, ph: -1 });
+  const posN = !live ? (d0 + d1) / 2 : kcCarriagePos(trk.current, { moving, move: st.move, cnt, ok, pos: st.pos, ph, side: sideN, d0, d1 });
   const cx = useGlide(Math.min(W - cw / 2 - 2, Math.max(cw / 2 + 2, X(posN))));
   const lr = dirN === 1 ? tr("bed.rl") : dirN === 2 ? tr("bed.lr") : "";
   const lrW = (left) => tr(left ? "kc.lr.L" : "kc.lr.R");        // 左 / 右
-  const endW = tr(startL ? "kc.side.1" : "kc.side.0");            // 左端 / 右端
-  const label = mode === "v2" ? "" : !live ? tr("bed.idle", { from: endW, to: lrW(!startL) })
+  const endW = tr(startL ? "kc.side.1" : "kc.side.0");            // 左端 / 右端 (rev.73 までの機器の置き場所の案内)
+  const label = mode === "v2" ? "" : !live ? tr("bed.idle")
     : moving ? tr("bed.moving", { d: lrW(dirN === 1) })
     : calStop ? (ph === 2 ? tr("bed.calOutStop", { a: lrW(dirN !== 1), b: lrW(dirN === 1) }) : tr("bed.calRetStop"))
-    : ph === 1 ? tr("bed.cal1", { at: endW, d: lrW(dirN === 1) })
+    : ph === 1 ? (startKnown ? tr("bed.cal1", { at: endW, d: lrW(dirN === 1) }) : tr("bed.cal1any"))
     : ph === 2 ? tr("bed.calOut", { d: lrW(dirN === 1) })
     : ph === 3 ? tr("bed.calRet", { d: lrW(dirN === 1) })
-    : ph >= 4 ? tr("bed.move", { lr }) : tr("bed.start", { at: endW });
+    : ph >= 4 ? tr("bed.move", { lr }) : tr("bed.start");
   const col = moving ? "#4fd18b" : ph >= 1 && ph <= 3 ? "#6cc4ff" : "#f5a623";
   /* 矢印: キャリッジの進む側へ。端で場所がなければ最低 40px */
   const room = dirN === 1 ? cx - cw / 2 - 10 : W - (cx + cw / 2) - 10;
@@ -2705,7 +2727,7 @@ function CarriageBed({ st, calSide, mode }) {
 }
 
 const KC_IP_NONE = "?";   // 接続元IPを取得できなかった印(表示は tr("kc.ipNa"))
-function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calSide = "R", onCalSide, onDeviceBye }) {
+function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDeviceBye }) {
   /* 前回つないだ機器を親から受け取る(コンポーネントはアンマウントで状態を失うため、記憶は親が持つ)。
      あれば各入力の初期値にし、開いた直後に自動で接続し直す(7.6)。 */
   const seedUrl = (lastConn && lastConn.url) || DEFAULT_URL;
@@ -2769,12 +2791,11 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
   const [err, setErr] = useState(null);      // 転送エラー(READYタイムアウト / NAK / 接続断)の表示
   const [waitMs, setWaitMs] = useState(0);   // 応答待ちの経過時間(表示用)
   /* キャリッジ制御 (v3)。devVer = 機器が READY で返した版、cst = 機器から届いた最新の STATUS。
-     版 3 以上の機器は空通しが済むまでスタートできない(needCal)。開始側(calSide)は親が持つ
-     (閉じて開き直しても残す)。機器の B ボタンで開始側が変わったときは STATUS に合わせる。 */
+     版 3 以上の機器は空通しが済むまでスタートできない(needCal)。空通しの開始側は選ばない (rev.74。機器がキャリッジを
+     動かした向きで決める。rev.73 までは親が開始側 calSide を持ち、機器の B ボタンで変わったら STATUS に合わせていた)。 */
   const [devVer, setDevVer] = useState(0);
   const [cst, setCst] = useState(null);
-  const devVerRef = useRef(0), cstRef = useRef(null), calSideRef = useRef(calSide);
-  useEffect(() => { calSideRef.current = calSide; }, [calSide]);
+  const devVerRef = useRef(0), cstRef = useRef(null);
   /* 模擬サーバ(デバッグ)の STATUS。CALIB を受けると空通しの流れを返す */
   const simStRef = useRef({ phase: 0, side: 0, move: 0, next: 0, start: 0, err: 0, warn: 0, count: 0, calibrated: false, wins: [], off: 0, trav: 0 });
 
@@ -2883,12 +2904,13 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
   const push = (rxtx, label, bytes) => { const bits = bytes[0] === KC_TAG.ROW_DATA ? kcBits(bytes) : null; setLog((L) => [{ d: rxtx, t: label, hex: kcHex(bytes), n: bytes.length, bits }, ...L].slice(0, 80)); };
   /* 模擬サーバの STATUS を更新して返す */
   const simSet = (patch) => { simStRef.current = { ...simStRef.current, ...patch }; handlerRef.current(kcFrameStatus(simStRef.current)); };
-  /* 模擬サーバの空通し: 置く → 往路 → 復路 → 完了 を順に STATUS で返す(区間 −12〜+11、先行 0) */
-  const simCalib = (side) => {
-    const st = side === "L" ? 1 : 0, out = side === "L" ? 2 : 1, back = 3 - out;
+  /* 模擬サーバの空通し: 置く → 往路 → 復路 → 完了 を順に STATUS で返す(区間 −12〜+11、先行 0)。
+     rev.74 の機器と同じく、置く間は開始側を決めず ([5] = 2)、往路を動かし始めて決まる (模擬では右端から左へ) */
+  const simCalib = () => {
+    const st = 0, out = 1, back = 3 - out;
     const none = { list: [], over: false }, one = { list: [0], over: false };
-    simSet({ phase: 1, side: st, move: 0, next: out, start: st, err: 0, warn: 0, count: 0, calibrated: false, wins: [], off: 0, trav: 0, pos: null, curs: [none, none], carAsk: false });
-    later(() => simSet({ phase: 2, side: 2, move: out, next: out, count: 60 }), 500);
+    simSet({ phase: 1, side: st, move: 0, next: 0, start: 2, err: 0, warn: 0, count: 0, calibrated: false, wins: [], off: 0, trav: 0, pos: null, curs: [none, none], carAsk: false });
+    later(() => simSet({ phase: 2, side: 2, move: out, next: out, start: st, count: 60 }), 500);
     later(() => simSet({ phase: 3, side: 2, move: back, next: back, count: 60, curs: [one, none] }), 1100);
     later(() => simSet({ phase: 4, side: st, move: 0, next: out, count: 0, calibrated: true, wins: [[-12, 11]], curs: [one, one] }), 1700);
   };
@@ -2932,7 +2954,7 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
         const fl = bytes[2] | 0;
         if (fl & KC_CALIB_CANCEL_CAR) later(() => simSet({ carAsk: false }), 50);
         else if (simNoCarRef.current && !(fl & KC_CALIB_IGNORE_CAR)) later(() => { handlerRef.current(Uint8Array.from([KC_TAG.NAK, 0xff, 0xff, 5])); simSet({ carAsk: true }); }, 100);
-        else simCalib(bytes[1] ? "L" : "R");
+        else simCalib();
       }
     }
   };
@@ -3019,13 +3041,12 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
   const startCalib = (ignoreCar = false) => {
     if (runningRef.current) return;
     setErr(null); setCarAsk(false);
-    emit(kcFrameCalib(calSideRef.current, ignoreCar ? KC_CALIB_IGNORE_CAR : 0),
-      tr("kc.log.calib", { side: tr(calSideRef.current === "L" ? "kc.side.1" : "kc.side.0") }) + (ignoreCar ? tr("kc.log.calibIgnore") : ""));
+    emit(kcFrameCalib("R", ignoreCar ? KC_CALIB_IGNORE_CAR : 0), tr("kc.log.calib") + (ignoreCar ? tr("kc.log.calibIgnore") : ""));
   };
   /* 接続確認の問い合わせをやめる(機器の LCD の問い合わせも消す) */
   const cancelCarAsk = () => {
     setCarAsk(false);
-    emit(kcFrameCalib(calSideRef.current, KC_CALIB_CANCEL_CAR), tr("kc.log.calibCancel"));
+    emit(kcFrameCalib("R", KC_CALIB_CANCEL_CAR), tr("kc.log.calibCancel"));
   };
   /* 転送状態を親へ引き上げる。親はこれを見てパターンの編集・読込・目数段数変更を塞ぐ。
      アンマウント(編み機モード終了)時は必ず false を返し、ロックが残らないようにする。 */
@@ -3051,9 +3072,6 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
       cstRef.current = st; setCst(st);
       /* 通信ログは段階・不一致・警告が変わったときだけ(針カウントの更新は流さない) */
       if (!prev || prev.phase !== st.phase || prev.err !== st.err || prev.warn !== st.warn) push("RX", `STATUS ${KC_PHASE[st.phase] ? tr(KC_PHASE[st.phase]) : st.phase}`, data);
-      /* 開始側: つないだ直後は機器の値に合わせ、以後は機器側で変わったとき(B ボタン)だけ合わせる */
-      const dev = st.start === 1 ? "L" : "R";
-      if ((!prev || prev.start !== st.start) && dev !== calSideRef.current) { calSideRef.current = dev; onCalSide?.(dev); }
       /* 接続確認の問い合わせ(rev.53): 機器が尋ね始めたら開き、機器の側で済んだら(本体の A・B、キャリッジがつながった)閉じる */
       if (st.carAsk && !(prev && prev.carAsk)) setCarAsk(true);
       else if (!st.carAsk && prev && prev.carAsk) setCarAsk(false);
@@ -3475,18 +3493,8 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
         </button>
         <span className="text-xs px-1 font-semibold" style={{ color: "#f5a623" }}>{tr("kc.from", { rp: withPass(cursor) })}</span>
         <span className="w-px h-8" style={{ background: "#333a46" }} />
-        {/* 空通し: 開始側(右端/左端)を選んで押す。送信中は押せず、ストップすると押せる(位置の再設定) */}
-        <div className="flex items-center gap-1">
-          <span className="text-xs" style={{ color: "#8b93a1" }}>{tr("kc.startSide")}</span>
-          <div className="flex rounded overflow-hidden" style={{ border: "1px solid #333a46" }}>
-            {/* 編み機と同じ並び: 左に「左端」、右に「右端」 */}
-            {[["L", tr("kc.btn.L")], ["R", tr("kc.btn.R")]].map(([v, label]) => (
-              <button key={v} onClick={() => onCalSide?.(v)} disabled={running || calBusy} aria-pressed={calSide === v}
-                title={tr("kc.sideTip", { side: tr(v === "L" ? "kc.side.1" : "kc.side.0") })} className="h-9 px-2 text-xs font-medium disabled:opacity-40"
-                style={calSide === v ? { background: "#f5a623", color: "#1d1d1d" } : { background: "#232833", color: "#d7dbe2" }}>{label}</button>
-            ))}
-          </div>
-        </div>
+        {/* 空通し: 押すだけ (開始側は選ばない。キャリッジをポイントカムの外に置き、左右どちらへ動かしてもよい。rev.74)。
+            送信中は押せず、ストップすると押せる(位置の再設定) */}
         <button data-testid="kc-calib" onClick={() => startCalib(false)} disabled={!calCapable || running || calBusy}
           title={!calCapable ? (connected ? tr("kc.calTip.v2") : tr("kc.calTip.connect"))
             : running ? tr("kc.calTip.running")
@@ -3511,7 +3519,7 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
         const mode = calCapable ? "live" : connected && devVer > 0 ? "v2" : connected ? "none" : "none";
         const tone = !calCapable ? "#8b93a1" : !st ? "#8b93a1" : ph >= 4 ? "#7ee0a8" : ph === 1 ? "#f5a623" : ph >= 2 ? "#6cc4ff" : "#8b93a1";
         const guide = noDevice ? tr("kc.guide.noDev")
-          : mode === "v2" ? tr("kc.guide.v2") : kcGuide(st, calSide);
+          : mode === "v2" ? tr("kc.guide.v2") : kcGuide(st);
         return (
           <div data-testid="kc-carriage" className="flex flex-col gap-1 px-3 py-2 border-b shrink-0" style={{ borderColor: "#2a2f38", background: "#151b24" }}>
             <div className="flex flex-wrap items-stretch gap-3">
@@ -3524,7 +3532,7 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
                 </span>
               </div>
               {/* 狭い画面では次に編む段の下へ回り込む */}
-              <div style={{ flex: "1 1 300px", minWidth: 0 }}><CarriageBed st={st} calSide={calSide} mode={mode} /></div>
+              <div style={{ flex: "1 1 300px", minWidth: 0 }}><CarriageBed st={st} mode={mode} /></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span data-testid="kc-phase" className="text-xs px-2 py-0.5 rounded font-semibold" style={{ color: tone, border: `1px solid ${tone}` }}>{!calCapable ? (mode === "v2" ? tr("kc.dispOnly") : tr("kc.ws.idle")) : st ? kcPhaseText(ph) : tr("kc.phase.0")}</span>
@@ -3538,10 +3546,14 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, calS
                   そちらが 1 つなら正常、2 つ以上なら赤で出す(+1目なら同じパルスの数え直し、離れていればカーソルが本当に 2 つある)。
                   左へ動かしたパスは「参考」として出し、色の判定に使わない */}
               {st && st.curs && ph >= 1 && ph <= 4 && (st.curs[0].list.length > 0 || st.curs[1].list.length > 0) && (() => {
+                /* 開始側が分からない (rev.74 の機器が不一致のあと置き場所の案内に戻ったとき。[5] = 2) ときは向きの矢印と「参考」を出さず、
+                   どちらかのパスで 2 つ以上なら赤 (機器の判定と同じ) */
+                const known = st.start === 0 || st.start === 1;
                 const vi = st.start === 1 ? 0 : 1;   // 右へ動かしたパス: 左端から始めたなら往路、右端からなら復路
-                const multi = st.curs[vi].list.length > 1 || st.curs[vi].over;
-                const outA = st.start === 1 ? "→" : "←", backA = st.start === 1 ? "←" : "→";
-                const refT = tr("kc.cur.ref");
+                const many = (c) => c.list.length > 1 || c.over;
+                const multi = known ? many(st.curs[vi]) : many(st.curs[0]) || many(st.curs[1]);
+                const outA = !known ? "" : st.start === 1 ? "→" : "←", backA = !known ? "" : st.start === 1 ? "←" : "→";
+                const refT = known ? tr("kc.cur.ref") : "";
                 return (
                   <span data-testid="kc-cursors" className="text-xs px-2 py-0.5 rounded"
                     title={tr("kc.cursTip")}
@@ -3701,8 +3713,6 @@ export default function KnitPatternMaker() {
   /* 一度つないだ編み機コントローラーの接続先。コントロールを閉じると KnitControl は
      アンマウントされて状態を失うので、記憶はここ(親)に置き、次に開いたとき自動で接続し直す(7.6)。 */
   const [lastConn, setLastConn] = useState(null);   // { url, key, subnet, port }
-  /* 空通しの開始側("R" = 右端 / "L" = 左端)。編み機コントロールを閉じても残す(既定は右端) */
-  const [calSide, setCalSide] = useState("R");
   const [tool, setTool] = useState("pen"); // pen | fill | line | rect | select
   const [mirror, setMirror] = useState(false);
   const [rectFilled, setRectFilled] = useState(false);
@@ -6628,7 +6638,7 @@ export default function KnitPatternMaker() {
       <input ref={binInputRef} type="file" className="hidden" onChange={importUBox} />
       <input ref={datInputRef} type="file" accept=".DAT,.dat" multiple className="hidden" onChange={importPC10} />
       <input ref={libInputRef} type="file" accept=".json,application/json" className="hidden" onChange={importLibrary} />
-      {knitCtrl && <KnitControl doc={doc} onClose={() => setKnitCtrl(false)} onRunningChange={setKnitRunning} lastConn={lastConn} onConnInfo={setLastConn} calSide={calSide} onCalSide={setCalSide} onDeviceBye={onKnitDeviceBye} />}
+      {knitCtrl && <KnitControl doc={doc} onClose={() => setKnitCtrl(false)} onRunningChange={setKnitRunning} lastConn={lastConn} onConnInfo={setLastConn} onDeviceBye={onKnitDeviceBye} />}
       {toast && (
         <div className="fixed bottom-4 z-50 px-3 py-2 rounded-lg text-xs shadow-lg" style={{ left: "50%", transform: "translateX(-50%)", background: "#2f3542", color: "#e6e9ee", border: "1px solid #444c5c" }}>{toast}</div>
       )}

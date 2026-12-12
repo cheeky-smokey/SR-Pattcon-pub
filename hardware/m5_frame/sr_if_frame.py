@@ -43,21 +43,44 @@ Board  : 50 x 50 mm, 2 mm corner chamfers, holes M3 x4 (corners) / M2 x4 (KiCad 
 Model coordinates: X = board x - 98, Y = 102 - board y (Y up = toward the XH edge),
 Z = up, frame outer = 0..54.
 
+Tab5 variant (SR-Pattcon-IF-Frame-Tab5, `python3 sr_if_frame.py tab5`): the M5 Tab5 needs a 4 mm
+         gap between the component side of the board and the Tab5 face, so the board top
+         (= boss undersides) is 4.0 mm above the frame bottom face, the frame is 4 mm taller
+         (16.1 mm) and the bottom corner pads are left out. The A089 pins stick out 2.4 mm.
+
+rev.6 (after printing rev.5 and the first Tab5 frame):
+         - A089 top .. frame top 3.5 -> 2.5 mm (CORE_GAP): with 3.5 the M5-Bus did not make
+           contact / left a gap. Frame height 13.1 -> 12.1 mm (Tab5 17.1 -> 16.1 mm)
+         - bosses at most 10.0 mm long (BOSS_LEN), or they hit the M2 screws of the M132:
+           Core2 0 .. 10.0, Tab5 4.0 .. 14.0 (both 2.1 mm below the frame top)
+         - top notches 0.7 mm wide (0.5 did not fit) and 1.0 mm longer at both ends
+           (12.1 / 8.5 mm), for the print tolerance
+
 Print: UPSIDE DOWN (frame top face on the bed), no supports, PLA/PETG, 0.2 mm.
 Stack: long M3 bolts through the corners (original length + 13 mm).
 """
+import os
+import sys
 import cadquery as cq
+
+# variant: "core2" (Core2 / CoreS3, default) or "tab5" (SR-Pattcon-IF-Frame-Tab5)
+VARIANT = (sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1
+           else os.environ.get("SRF_VARIANT", "core2")).lower()
+TAB5 = VARIANT == "tab5"
+NAME = "SR-Pattcon-IF-Frame-Tab5" if TAB5 else "SR-Pattcon-IF_frame"
 
 # ---------------- parameters ----------------
 PCB_T     = 1.2      # board thickness (as ordered) -- for check_fit.py only
 A089_H    = 9.6      # A089 plastic height (M5Stack product figure: 9.6 / pins 6.4)
 A089_PIN  = 6.4      # A089 pin length below the plastic
-BOSS_Z    = 0.0      # boss underside (= board top / component side) above the main bottom face
-CORE_GAP  = 3.5      # A089 top .. frame top: M132 board 1.0 (inside the frame) + its male header plastic 2.5
-FRAME_H   = BOSS_Z + A089_H + CORE_GAP      # 13.1: frame height (main bottom face .. top face)
+BOSS_Z    = 4.0 if TAB5 else 0.0   # boss underside (= board top / component side) above the main bottom face
+                                   # (Tab5: 4 mm gap between the component side and the Tab5 face)
+PADS      = not TAB5               # bottom corner locating pads (not on the Tab5 variant)
+CORE_GAP  = 2.5      # A089 top .. frame top: the M132 male header plastic 2.5 (rev.6: 3.5 left the M5-Bus loose)
+FRAME_H   = BOSS_Z + A089_H + CORE_GAP      # 12.1 (Tab5 16.1): frame height (main bottom face .. top face)
 PAD_H     = 1.0      # corner locating pads below the main bottom face
 PAD_W     = 0.5      # pad width: the inner 0.5 mm of the wall (inside of the frame)
-NOTCH_W   = 0.5      # top notch width from the pocket face (same as the pad: no side clearance)
+NOTCH_W   = 0.7      # top notch width from the pocket face (pad 0.5 + 0.2 tolerance; 0.5 did not fit)
 PAD_LX    = 10.9     # pad length along the top / bottom walls from the corner (A119)
 PAD_LY    = 7.3      # pad length along the left / right walls from the corner (A119)
 OUT       = 54.0     # outer size
@@ -68,7 +91,7 @@ TAB_W     = 4.4      # tab boss width
 M2_PILOT  = 1.6      # pilot hole for M2 self-tapping screw (A119)
 GROOVE_CLR = 0.5     # notch: extra depth over the pad (notch depth = 1.5, rev.5)
 BOSS_GAP  = PAD_H + GROOVE_CLR   # 1.5: gap between the boss tops and the frame top (= notch floor)
-GROOVE_LCLR = 0.2    # notch: extra length over the pad
+GROOVE_LCLR = 1.2    # notch: extra length over the pad (+1.0 at both ends for tolerance: 12.1 / 8.5)
 XH_OPEN_H = 6.0      # XH opening height above the board top (XH side-entry body ~5.75); open to the bottom
 XH_MARGIN = 1.0      # XH opening margin on each side
 
@@ -96,7 +119,8 @@ pocket = (cq.Workplane("XY").sketch().rect(POCKET, POCKET).vertices().fillet(POC
 frame = outer.cut(pocket)
 
 # tab bosses: from the top / bottom wall to the M2 hole, board top (0.0) .. TAB_TOP (12.1)
-TAB_TOP = FRAME_H - BOSS_GAP                # 11.6: boss tops level with the notch floor
+BOSS_LEN = 10.0                             # boss length at most 10 mm, or it hits the M2 screws of the M132
+TAB_TOP = min(FRAME_H - BOSS_GAP, PCB_TOP + BOSS_LEN)   # Core2 10.0, Tab5 14.0 (2.1 below the frame top)
 TAB_H = TAB_TOP - PCB_TOP
 for (bx, by) in M2_POS:
     toward = 1 if by < OUT / 2 else -1                 # direction from the wall into the frame
@@ -154,7 +178,8 @@ def pocket_offset(d):
 # bottom: pads on the inner part of the wall (from the pocket face PAD_W outward), 1 mm high
 po, pr = pocket_offset(PAD_W)
 pads = corner_region(rr_ring(po, pr, POCKET, POCKET_R, -PAD_H, PAD_H), PAD_LX, PAD_LY, -PAD_H, PAD_H)
-frame = frame.union(pads)
+if PADS:
+    frame = frame.union(pads)
 
 # top: notch (step open to the inside) for the pads of the unit above; outer lip 1.3 mm
 GD = PAD_H + GROOVE_CLR                                   # 1.5 deep (floor = boss tops)
@@ -165,12 +190,11 @@ notch = corner_region(rr_ring(go, gr, gi, gir, FRAME_H - GD, GD + 1),
 frame = frame.cut(notch)
 
 if __name__ == "__main__":
-    import os
     out = os.path.dirname(os.path.abspath(__file__))
-    name = "SR-Pattcon-IF_frame"
+    name = NAME
     cq.exporters.export(frame, os.path.join(out, name + ".stl"), tolerance=0.01, angularTolerance=0.1)
     cq.exporters.export(frame, os.path.join(out, name + ".step"))
     bb = frame.val().BoundingBox()
-    print("bbox", round(bb.xlen, 2), round(bb.ylen, 2), round(bb.zlen, 2),
+    print(name, "bbox", round(bb.xlen, 2), round(bb.ylen, 2), round(bb.zlen, 2),
           "PCB_TOP", round(PCB_TOP, 2), "valid", frame.val().isValid(),
           "vol cm3", round(frame.val().Volume() / 1000, 2))
