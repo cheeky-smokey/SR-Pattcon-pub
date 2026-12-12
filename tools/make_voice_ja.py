@@ -16,7 +16,7 @@ from array import array
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SR = 16000                      # ファームが鳴らす形式: 16kHz・16bit・モノラル
 LIMIT = 600000                  # ファームの読み込み上限（バイト）
-SAY = {"SRパタコン": "エスアールパタコン", "空通し": "からどおし", "平編み": "ひらあみ"}
+SAY = {"SRパタコン": "エスアールパタコン", "空通し位置": "からどおしの位置", "空通し": "からどおし", "平編み": "ひらあみ"}   # 「空通し位置」は続けて読むと切れ切れになるので「の」を入れる (rev.72)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--host", default="http://127.0.0.1:50021")

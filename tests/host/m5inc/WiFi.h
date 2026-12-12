@@ -12,13 +12,23 @@ class IPAddress {
   String toString() const { char s[20]; snprintf(s, sizeof s, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]); return String(s); }
   operator uint32_t() const { return b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24); }
 };
+// WiFi の出来事 (rev.75: 接続に失敗した理由を受け取る)
+enum arduino_event_id_t { ARDUINO_EVENT_WIFI_STA_CONNECTED = 0, ARDUINO_EVENT_WIFI_STA_DISCONNECTED, ARDUINO_EVENT_MAX };
+struct wifi_event_sta_disconnected_t { uint16_t reason; };
+union arduino_event_info_t { wifi_event_sta_disconnected_t wifi_sta_disconnected; };
+typedef void (*HostWiFiEventCb)(arduino_event_id_t, arduino_event_info_t);
 class HostWiFi {
+  char host_[33] = "";
  public:
   wl_status_t status() { return WL_CONNECTED; }
   IPAddress localIP() { return IPAddress(127, 0, 0, 1); }
   IPAddress softAPIP() { return IPAddress(192, 168, 4, 1); }
-  bool mode(wifi_mode_t) { return true; }
-  bool setHostname(const char*) { return true; }
+  /* 実機の ESP32 コアは STA を有効にするとき (mode) にホスト名を DHCP へ渡す。mode のあとの setHostname は効かないので、
+     ここで mode に渡ったホスト名を出す (回帰試験のログで確かめる) */
+  bool mode(wifi_mode_t m) { if (m == WIFI_STA || m == WIFI_AP_STA) fprintf(stderr, "[HOSTWIFI] mode sta hostname=%s\n", host_[0] ? host_ : "(default)"); return true; }
+  bool setHostname(const char* h) { snprintf(host_, sizeof host_, "%s", h ? h : ""); return true; }
+  void persistent(bool) {}
+  int onEvent(HostWiFiEventCb, arduino_event_id_t = ARDUINO_EVENT_MAX) { return 1; }
   bool setAutoReconnect(bool) { return true; }
   bool setSleep(bool) { return true; }
   wl_status_t begin(const char*, const char* = nullptr) { return WL_CONNECTED; }

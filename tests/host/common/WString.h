@@ -37,6 +37,7 @@ class String {
   bool operator!=(const String& o) const { return s != o.s; }
   bool operator!=(const char* o) const { return !(*this == o); }
   bool equals(const String& o) const { return s == o.s; }
+  bool equalsIgnoreCase(const String& o) const { if (s.size() != o.s.size()) return false; for (size_t i = 0; i < s.size(); i++) if (tolower((unsigned char)s[i]) != tolower((unsigned char)o.s[i])) return false; return true; }
   int indexOf(char c, unsigned from = 0) const { auto p = s.find(c, from); return p == std::string::npos ? -1 : (int)p; }
   int indexOf(const String& c, unsigned from = 0) const { auto p = s.find(c.s, from); return p == std::string::npos ? -1 : (int)p; }
   String substring(unsigned a) const { return a < s.size() ? String(s.substr(a)) : String(); }

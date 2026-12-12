@@ -20,7 +20,10 @@ import trimesh
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-T = sys.argv[1] if len(sys.argv) > 1 else "1.2"
+# usage: python3 check_fit.py [board thickness, default 1.2] [tab5]
+ARGS = sys.argv[1:]
+T = next((a for a in ARGS if a.replace(".", "", 1).isdigit()), "1.2")
+os.environ["SRF_VARIANT"] = "tab5" if "tab5" in [a.lower() for a in ARGS] else "core2"
 sys.argv = [sys.argv[0]]
 import importlib.util  # noqa: E402
 
@@ -32,7 +35,8 @@ PCB_T = float(T)
 HEAD_H = 0.8      # M2 ultra-low head screw
 PCB_TOP = frm.PCB_TOP
 PCB_BOT = PCB_TOP - PCB_T
-frame = trimesh.load(os.path.join(HERE, "SR-Pattcon-IF_frame.stl"))
+frame = trimesh.load(os.path.join(HERE, frm.NAME + ".stl"))
+print(frm.NAME)
 
 
 def kbox(x0, x1, y0, y1, z0, z1):
@@ -113,16 +117,17 @@ for name, m in [("board", board_sweep)] + [(k, swept(v)) for k, v in parts.items
     bad += v >= 0.01
     print("    %-20s overlap %8.3f mm3  %s" % (name, v, flag))
 head_bot = PCB_BOT - HEAD_H
-print("  M2 head (%.1f mm) bottom %.2f mm (main bottom face 0, pad bottom %.1f)  %s"
-      % (HEAD_H, head_bot, -frm.PAD_H, "OK" if head_bot >= -frm.PAD_H
-         else "NOTE: %.1f mm below the pads (into the unit below)" % (-frm.PAD_H - head_bot)))
+LOW = -frm.PAD_H if frm.PADS else 0.0         # lowest plane of the frame (pad bottom / bottom face)
+print("  M2 head (%.1f mm) bottom %.2f mm (main bottom face 0, lowest plane %.1f)  %s"
+      % (HEAD_H, head_bot, LOW, "OK" if head_bot >= LOW
+         else "NOTE: %.1f mm below the lowest plane (into the unit below)" % (LOW - head_bot)))
 print("  (pan head 1.6 mm would reach %.2f mm)" % (PCB_BOT - 1.6))
 
-# height / mating. The frame is used UPSIDE DOWN: its top face sits on the M132, whose 1.0 mm
-# board comes 1.0 mm inside the frame (at the boss tops) with a 2.5 mm male header (measured; pins 5.0 mm
-# above that board); the A089 pins stick out of the bottom face into the female socket of the
+# height / mating. The frame is used UPSIDE DOWN: its top face sits on the M132, whose male
+# header (plastic 2.5 mm, measured; pins 5.0 mm above its board) meets the A089 top (rev.6:
+# A089 top .. frame top 2.5 mm, found by fitting); the A089 pins stick out of the bottom face into the female socket of the
 # M5 core (its mouth 3.5 mm inside the core).
-M132_PCB = frm.FRAME_H - 1.0                  # M132 board face, inside the frame
+M132_PCB = frm.FRAME_H - (frm.CORE_GAP - 2.5)  # M132 board face (rev.6: level with the frame top)
 M132_HDR = M132_PCB - 2.5                     # M132 male header plastic
 M132_TIP = M132_PCB - 5.0                     # M132 male pin tips
 print("  toward the M132 (frame top %.1f; M132 board at %.1f, header plastic at %.1f):"
@@ -133,18 +138,25 @@ for name in ["A089 body", "XH J2 body", "U1 AE-LCNV4", "U2 AE-LCNV4", "U3 DROK20
     over = top_z - lim
     print("    %-16s top %5.2f  %s" % (name, top_z, "OK (%.1f clear)" % max(0.0, -over) if over <= 1e-6 else "** %.2f over **" % over))
     bad += over > 1e-6
-print("  M5-Bus: M132 pins into the A089 %.1f mm; A089 pins %.1f mm out of the bottom face -> %.1f mm into the core"
-      % (PCB_TOP + frm.A089_H - M132_TIP, frm.A089_PIN - PCB_TOP, frm.A089_PIN - PCB_TOP - 3.5))
+if frm.TAB5:
+    print("  M5-Bus: M132 pins into the A089 %.1f mm; A089 pins %.1f mm out of the bottom face (into the Tab5)"
+          % (PCB_TOP + frm.A089_H - M132_TIP, frm.A089_PIN - PCB_TOP))
+else:
+    print("  M5-Bus: M132 pins into the A089 %.1f mm; A089 pins %.1f mm out of the bottom face -> %.1f mm into the core"
+          % (PCB_TOP + frm.A089_H - M132_TIP, frm.A089_PIN - PCB_TOP, frm.A089_PIN - PCB_TOP - 3.5))
 
 # stacking: the corner pads of an identical frame placed on top must sit in the top notches
-slab = trimesh.creation.box(bounds=[[-1, -1, -5], [frm.OUT + 1, frm.OUT + 1, 0]])
-pads = trimesh.boolean.intersection([frame, slab], engine="manifold")
-pads_up = pads.copy()
-pads_up.apply_translation([0, 0, frm.FRAME_H])
-v = overlap(frame, pads_up)
-print("  stacked frame: pads (%.1f mm) in the top notches  overlap %.3f mm3  %s"
-      % (frm.PAD_H, v, "OK" if v < 0.01 else "** HIT **"))
-bad += v >= 0.01
+if frm.PADS:
+    slab = trimesh.creation.box(bounds=[[-1, -1, -5], [frm.OUT + 1, frm.OUT + 1, 0]])
+    pads = trimesh.boolean.intersection([frame, slab], engine="manifold")
+    pads_up = pads.copy()
+    pads_up.apply_translation([0, 0, frm.FRAME_H])
+    v = overlap(frame, pads_up)
+    print("  stacked frame: pads (%.1f mm) in the top notches  overlap %.3f mm3  %s"
+          % (frm.PAD_H, v, "OK" if v < 0.01 else "** HIT **"))
+    bad += v >= 0.01
+else:
+    print("  no bottom pads (Tab5): stacking check skipped")
 print("RESULT:", "all clear" if not bad else "%d problem(s)" % bad)
 
 
@@ -206,5 +218,5 @@ w, h = views[0].size
 sheet = Image.new("RGB", (w * 3, h * 2), "white")
 for i, im in enumerate(views):
     sheet.paste(im, ((i % 3) * w, (i // 3) * h))
-sheet.save(os.path.join(HERE, "SR-Pattcon-IF_frame_preview.png"))
-print("wrote SR-Pattcon-IF_frame_preview.png")
+sheet.save(os.path.join(HERE, frm.NAME + "_preview.png"))
+print("wrote " + frm.NAME + "_preview.png")

@@ -10,18 +10,26 @@
 //   c = 区間内のカーソル / m = 区間の中央。.5 は右の針）。区間外（-）と出口側のポイントカムの針（_）は比べない。
 //
 // 使い方: node tests/e2e/e2e.js [オプション]
-//   --scenario knit|car|calfail|rewind|release  knit = 空通し → 編み込み（既定）/ car = キャリッジの接続確認 / calfail = 空通しの不一致 /
+//   --scenario knit|car|calfail|rewind|release|reposition  knit = 空通し → 編み込み（既定）/ car = キャリッジの接続確認 / calfail = 空通しの不一致 /
 //                    rewind = 本体での一時停止と編み直し（--passes パス編む → 一時停止 → 平編みの 1 パス → --rewind-rows 段
 //                    （既定 2）戻して編み直す → 再開 → 2 パス。Core2 はシリアルの pause / rewind / resume、HOST_BOARD=tab5 は
 //                    画面のボタンと段に触れて操作（2 段のみ）。rev.68）/
 //                    release = 空通しの結果の保持（ストップでは消さず位置ずれの案内も出さない → スタートし直すと空通しなしで続く →
 //                    つないだまま空通しを押すとやり直す → アプリの「切断」で消える → つなぎ直すと空通しが要る。HOST_BOARD=tab5 は
-//                    画面の「切断」（長押し）でも消える。rev.69）
+//                    画面の「切断」（長押し）でも消える。rev.69）/
+//                    reposition = キャリッジを数えずに動かす（左行きのあとキャリシムの home R で右端へ移し、また左行き。
+//                    同じ向きでも新しいパスとして位置を合わせ直し、音声 15 を出さずに選針する。rev.73）
 //   --rewind-rows R  rewind で戻す段数（既定 2）
+//   --rewind-move R|L  rewind で戻す段を決めたあと、キャリシムの home R／L でキャリッジを数えずにその端へ移してから編み直す。
+//                    編み直しの端は決めない（rev.74。rev.72・73 の --rside と「編直し位置」はなくした）ので、M5 はキャリッジを動かした
+//                    向きで最初のパスから編み直す（右端からなら左行き）。指定しなければ止めた端から（一時停止中のパスの逆向き）
 //   --pattern FILE   図案（.txt = SR テキスト、.json = パターン）。既定 tests/e2e/data/pattern2.txt
 //   --passes N       編み込みのパス数（既定 8）
 //   --vx / --hx      縦2倍 / 横2倍
-//   --side L         左端から空通し（既定は右端）
+//   --side L         左端から空通し（既定は右端）。rev.74 から開始側は選ばないので、キャリシムを左端に置いて動かすだけ。
+//                    M5 が動かした向きで左端からと決めること（[CAL] out: from the left end・STATUS [5] = 1）を確かめる
+//   --dirlag N       キャリシムの dirlag（動き出してから OCD を切り替えるまでの ONP 数）。端に置いたキャリッジの ICD が数目
+//                    遅れて切り替わっても、M5 がその数目を往路に数えず、新しい向きで往路をやり直して空通しが通ることを確かめる（rev.74）
 //   --cams "..."     キャリシムのポイントカム（例 "L40 L10 R10 R40"）
 //   --on1 "..."      キャリシムのカーソル（例 "R1 R20"）
 //   --stop-at K      K 番め（0 起点）のパスの途中でストップし、スタートし直す
@@ -61,6 +69,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--vx') opt.vx = true;
   else if (a === '--hx') opt.hx = true;
   else if (a === '--side') opt.side = v();
+  else if (a === '--dirlag') opt.dirlag = +v();
   else if (a === '--cams') opt.cams = v();
   else if (a === '--on1') opt.on1 = v();
   else if (a === '--stop-at') opt.stopAt = +v();
@@ -70,6 +79,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--seladj') opt.seladj = v();
   else if (a === '--ons-idle') opt.onsIdle = +v();
   else if (a === '--rewind-rows') opt.rewindRows = +v();
+  else if (a === '--rewind-move') opt.rewindMove = v();
   else if (a === '--speed') opt.speed = v();
   else if (a === '--name') opt.name = v();
   else { console.error('不明なオプション: ' + a); process.exit(2); }
@@ -127,7 +137,7 @@ const insLevel = async () => { hostCmd('PIN 1 7'); return +(await waitLine(/^V 1
 // Tab5 の画面を押す (TOUCH)。ボタンの場所は M5 が起動時にシリアルへ出す [T5] btn
 const touch = async (x, y, ms = 150) => { hostCmd(`TOUCH ${Math.round(x)} ${Math.round(y)}`); await sleep(ms); hostCmd('TOUCH -1'); await sleep(300); };
 const t5Btn = (id) => { const l = m5Lines.find((v) => v.startsWith(`[T5] btn ${id} `)); const [x, y, w, h] = l.split(' ').slice(3).map(Number); return { x, y, w, h }; };
-const tapBtn = async (id) => { const b = t5Btn(id); await touch(b.x + b.w / 2, b.y + b.h / 2); };
+const tapBtn = async (id, ms) => { const b = t5Btn(id); await touch(b.x + b.w / 2, b.y + b.h / 2, ms); };
 // 操作してからその応答の行を待つ (行が操作の途中で届いても取りこぼさないよう、先に待ち始める)
 const actWait = async (act, re, ms = 5000) => { const w = waitLine(re, ms); await act(); return w; };
 // M5 の画面を PNG にする (SHOT → tests/host/shot.py。Tab5 の結合試験で撮る。rev.68)
@@ -195,7 +205,7 @@ function compareKnitting(stoppedPass) {
     const ok = got === exp;
     log(`PASS ${i + 1} sim#${r.n} dir=${r.dir} ref=${r.ref1}/${r.ref2} ROW_DATA idx=${rowIdx} pass=${pass} col=${col} W=${W}\n   got ${got}\n   exp ${exp} ${ok ? 'OK' : 'NG'}`);
     if (i === stoppedPass) {                       // 途中でストップしたパス: 比べず、次のパスで同じ段を編み直すことを見る
-      const nx = kp[i + 1];
+      const nx = kp.slice(i + 1).find((k) => !k.rep);   // 間に編み直しのパスがあれば飛ばす (rev.73)
       check(!nx || (nx.frame[1] | (nx.frame[2] << 8)) === rowIdx, `パス ${i + 1} の途中でストップし、スタートし直すと同じ段（送出段 ${rowIdx}）から編む`);
       return;
     }
@@ -215,8 +225,13 @@ function compareKnitting(stoppedPass) {
   const click = async (text) => { const [e] = await p.$$(`xpath/.//button[contains(normalize-space(.), "${text}")]`); if (!e) throw new Error('ボタンがない: ' + text); await e.click(); };
   const bodyText = () => p.evaluate(() => document.body.innerText);
   const shot = (s) => p.screenshot({ path: path.join(BUILD, `e2e-${NAME}-${s}.png`) });
+  let guideSeen = '';                                // 空通しを押した直後のアプリの案内 (最初の 1 回。rev.74)
   const calibrate = async (left) => {
     await click('空通し'); await sleep(800);
+    if (!guideSeen) {
+      guideSeen = await p.$eval('[data-testid="kc-guide"]', (e) => e.textContent).catch(() => '?');
+      if (TAB5) await m5shot('place');               // 置き場所の案内の画面 (左右どちらへも。rev.74)
+    }
     await sim('p', left ? /^Y @IDLE side=R/ : /^Y @IDLE side=L/); await sleep(600);
     await sim('p', left ? /^Y @IDLE side=L/ : /^Y @IDLE side=R/); await sleep(2500);
   };
@@ -251,6 +266,13 @@ function compareKnitting(stoppedPass) {
     }
     if (opt.cams) { await sim('cam ' + opt.cams); await sleep(300); }
     if (opt.on1) { await sim('on1 ' + opt.on1); await sleep(300); }
+    if (opt.scenario === 'rewind' || opt.scenario === 'release') {
+      // 接続の音声: 「SRパタコンと接続しました」(19) だけ。rev.72・73 はこのあとに空通し位置・編直し位置 (30〜34) を続けた
+      const vi = (n) => m5Lines.findIndex((l) => new RegExp(`^\\[VOICE\\] ${n} `).test(l));
+      if (vi(19) < 0) await waitLine(/^M \[VOICE\] 19 /, 15000).catch(() => {});
+      await sleep(500);
+      check(vi(19) >= 0 && [30, 31, 32, 33, 34].every((n) => vi(n) < 0), 'つなぐと「接続しました」（19）だけを言い、空通し位置・編直し位置（30〜34）は言わない（rev.74）');
+    }
 
     if (opt.scenario === 'car') {
       // 左行きのあとケーブルを抜く → 左端（OCD = H）で挿し直す → 空通しで尋ねられる → キャリシムの home で確かめて始まる
@@ -274,6 +296,8 @@ function compareKnitting(stoppedPass) {
       // 本体での一時停止と編み直し (rev.68)
       await calibrate(false);
       check(/空通し ✓/.test(await bodyText()), 'アプリが「空通し ✓」になった');
+      check(!m5Lines.some((l) => /^\[NVS\] re-knit side/.test(l)) && (!TAB5 || !m5Lines.some((l) => l.startsWith('[T5] btn 11 '))),
+        '編み直し側の設定はない（起動時に読み込まない。Tab5 の「編直し位置」ボタンもない。rev.74）');
       await click('スタート'); await sleep(1500);
       const knit1 = async () => { hostCmd('SIM p'); await waitLine(/^Y @IDLE/, 30000); await sleep(900); };
       for (let k = 0; k < opt.passes; k++) {
@@ -308,7 +332,7 @@ function compareKnitting(stoppedPass) {
         await actWait(() => tapBtn(8), /^M \[REW\] to hist \d+ \(1 rows back/);
         await actWait(() => tapBtn(7), /^M \[REW\] to hist \d+ \(2 rows back/);
         check(true, '「進める」「戻す」で編み直す段を変えられる');
-        await actWait(() => tapBtn(0), /^M \[T5\] button 0 \(disabled\)/);
+        await actWait(() => tapBtn(0, 500), /^M \[T5\] button 0 \(disabled\)/);   // 音声を鳴らしている間は loop が遅いので長めに押す
         await sleep(300); await m5shot('rewind');
       } else {
         hostCmd('M5 rewind 1'); await waitLine(/^M \[REW\] to hist \d+ \(1 rows back/, 5000);
@@ -321,29 +345,39 @@ function compareKnitting(stoppedPass) {
       check(true, '編み直しの途中は再開できない');
       const iTo = m5Lines.map((l) => /^\[REW\] to hist/.test(l)).lastIndexOf(true), rl = m5Lines[iTo];
       const P = +/, (\d+) passes/.exec(rl)[1];           // 編み直すパスの数 (多色は 1 段 = 色数のパス)
-      // キャリッジが編み直すパスの始まりと反対側の端にいるか (M5 が音声 28／29 で知らせた。rev.70)
-      const off = m5Lines.slice(iTo + 1).some((l) => /^\[REW\] carriage on the other side/.test(l));
-      const wrongN = () => m5Lines.filter((l) => /^\[REW\] wrong direction/.test(l)).length;
-      const w0 = wrongN(), markR = timeline.length;
+      check(m5Lines.slice(iTo).some((l) => /^\[VOICE\] 36 /.test(l)) && !m5Lines.slice(iTo).some((l) => /^\[VOICE\] (28|29) /.test(l)),
+        '戻す段を決めると音声 36「キャリッジをポイントカムの外に置いて、編み直してください」で案内する（端を言う 28／29 は出さない。rev.74）');
+      /* 編み直しの最初のパスの向き (rev.74): 端は決めず、キャリッジを動かした向き。--rewind-move ならキャリシムの home でその端へ
+         数えずに移してから動かす (右端からなら左行き)。指定しなければ止めた端から (一時停止中のパスの逆向き) */
+      const flip = (d) => (d === 'L' ? 'R' : 'L'), nextDir = flip(parseRow(rowL.sim).dir);
+      const firstDir = opt.rewindMove === 'R' ? 'L' : opt.rewindMove === 'L' ? 'R' : nextDir;
+      if (opt.rewindMove) { await sim('home ' + opt.rewindMove, /^Y /); await sleep(1200); }
+      if (TAB5) {                                      // 編み直しを待っている画面: 左右どちらへでも (rev.74)
+        const lw = fs.readFileSync(LOGF, 'utf8').split('\n').filter((l) => /^[\d.]+ LCD\d .*編み直し：左右どちらからでも/.test(l)).length;
+        check(lw > 0, 'Tab5 は編み直しの最初のパスを待つ間「編み直し：左右どちらからでも」と出す（rev.74）');
+      }
+      const moveN = () => m5Lines.filter((l) => /^\[REW\] moving to the/.test(l)).length;
+      const mv0 = moveN();
       let t = 0;
       while (!m5Lines.some((l) => /\[REW\] caught up/.test(l)) && t < P + 2) { await knit1(); t++; }
-      const refused = wrongN() - w0;
+      const moved = moveN() - mv0;
       check(fs.readFileSync(LOGF, 'utf8').split('\n').some((l) => /^[\d.]+ LCD\d .*編み直し中/.test(l)), '画面に「編み直し中」を出す');
-      check(m5Lines.some((l) => /\[REW\] caught up/.test(l)), `元の段まで編み直す（${P} パス${refused ? '。向きの違う移動 ' + refused + ' 回を除く' : ''}）と「戻った」にする`);
-      if (off) {
-        const fr = timeline.slice(markR).find((e) => e.sim && e.sim.startsWith('@ROW '));
-        check(m5Lines.some((l) => /\[VOICE\] (28|29) /.test(l)), 'キャリッジが編み直す段の始まりと反対側の端にいると、音声 28／29 で戻す端を知らせる（rev.70）');
-        check(refused === 1 && t === P + 1 && !!fr && !/1/.test(parseRow(fr.sim).bits) && m5Lines.some((l) => /\[VOICE\] 07 /.test(l)),
-          '反対側の端へ移す向きの違う移動は選針せず（音声 07）、パスを使わずに残す（rev.70）');
-        check(fs.readFileSync(LOGF, 'utf8').split('\n').some((l) => /^[\d.]+ LCD\d .*から編み直す: キャリッジを.端へ/.test(l)), '画面に「右端（左端）から編み直す: キャリッジを右端（左端）へ」を出す（rev.70）');
-      } else {
-        check(refused === 0 && t === P && !m5Lines.some((l) => /\[VOICE\] (28|29) /.test(l)), 'キャリッジが編み直す段を編み始める端にいるときは、知らせずにそのまま編み直す（rev.70）');
-      }
+      check(m5Lines.some((l) => /\[REW\] caught up/.test(l)), `元の段まで編み直す（${P} パス${moved ? '。端へ移す移動 ' + moved + ' 回を除く' : ''}）と「戻った」にする`);
+      check(!m5Lines.slice(iTo).some((l) => /\[VOICE\] 07 /.test(l)), '編み直しの間、向きが違うという案内（音声 07）は出さない（rev.72）');
+      check(moved === 0 && t === P && !m5Lines.slice(iTo).some((l) => /\[VOICE\] (28|29) /.test(l)),
+        `キャリッジを動かした向き（${firstDir === 'L' ? '左行き' : '右行き'}）で、最初の移動から編み直す（端へ移すだけの移動はない。${opt.rewindMove ? '数えずに' + (opt.rewindMove === 'R' ? '右端' : '左端') + 'へ移してから。' : ''}rev.74）`);
       if (TAB5) await m5shot('caughtup');
       check(acksNow() === ack0, '編み直しのパスは ACK を返さない');
-      await actWait(() => (TAB5 ? tapBtn(0) : hostCmd('M5 resume')), /^M \[DEV\] resume \(/);
-      check(true, `元の段に戻ったあと再開できる（${how}）`);
+      // 元の段まで編み直すと、本体の「再開」を押さなくても送信を再開する (REWIND_AUTO_RESUME。rev.71 から既定)
+      if (!m5Lines.some((l) => /\[DEV\] resume \(auto\)/.test(l))) await waitLine(/^M \[DEV\] resume \(auto\)/, 5000).catch(() => {});
+      check(m5Lines.some((l) => /\[DEV\] resume \(auto\)/.test(l)) && !m5Lines.some((l) => /\[VOICE\] 27 /.test(l)),
+        '元の段まで編み直すと、自動でパターン送信を再開する（音声 26 だけで 27 は言わない。rev.71）');
       await knit1(); await knit1();
+      // 2 回目 (rev.72): 編み直しのあと続けて編んでも、一時停止すればまた「戻す」を押せる
+      await actWait(() => (TAB5 ? tapBtn(0) : hostCmd('M5 pause')), /^M \[DEV\] pause/);
+      await actWait(() => (TAB5 ? tapBtn(7) : hostCmd('M5 rewind 1')), /^M \[REW\] to hist \d+ \(1 rows back/);
+      check(true, `編み直しのあと続けて編んでも、一時停止すればまた戻せる（2 回目の${TAB5 ? '「戻す」' : ' rewind'}。rev.72）`);
+      await actWait(() => (TAB5 ? tapBtn(9) : hostCmd('M5 rewind cancel')), /^M \[REW\] canceled/);
       await click('ストップ'); await sleep(1500);
       const n = compareKnitting(-1), binds = compareKnitting.binds, rep = compareKnitting.repBinds;
       check(n === opt.passes + P + 2, `選針したパス ${n}/${opt.passes + P + 2}（編み直し ${P} を含む）`);
@@ -351,7 +385,11 @@ function compareKnitting(stoppedPass) {
         `編み直したのは一時停止の前の ${P} パス（送出段 ${rep.join(' ')}）`);
       const kpR = compareKnitting.kp, repDirs = kpR.filter((k) => k.rep).map((k) => k.row.dir).join('');
       const orgDirs = kpR.slice(0, opt.passes).map((k) => k.row.dir).slice(opt.passes - P).join('');
-      check(repDirs === orgDirs, `編み直したパスは元のパスと同じ向きで編んだ（${repDirs} / 元 ${orgDirs}。rev.70）`);
+      const expDirs = Array.from({ length: P }, (_, i) => (i % 2 ? flip(firstDir) : firstDir)).join('');
+      check(repDirs === expDirs, `編み直したパスはキャリッジが進む向きで編んだ（${repDirs}。元は ${orgDirs}。選針は上のパスごとの比較で一致。rev.72）`);
+      if (repDirs !== orgDirs) check(m5Lines.some((l) => /^\[REW\] bind hist .*was knit the other way/.test(l)), '元と逆向きになるパスも止めずに編む（rev.72。rev.70・71 は選針しなかった）');
+      const after = kpR.slice(kpR.findLastIndex((k) => k.rep) + 1).map((k) => k.row.dir).join('');
+      check(after.length === 2 && after[0] === flip(repDirs[repDirs.length - 1]), `再開のあとも、キャリッジが進む向きで続きを編む（${after}。rev.72）`);
       check(acksNow() >= (opt.passes + 2) / (opt.vx ? 2 : 1) - 1, `ACK は編み直しを除いた ${acksNow()} 回${opt.vx ? '（縦2倍は 2 パスに 1 回）' : ''}`);
       await shot('rewind');
     } else if (opt.scenario === 'release') {
@@ -403,8 +441,15 @@ function compareKnitting(stoppedPass) {
       // 本体の「消去」(Tab5 は長押しのボタン、Core2 はシリアルの patclear): 送信中は消さず、ストップしたあとは消す (rev.70)
       await click('スタート'); await sleep(1500);
       await knit1();
-      await actWait(() => hostCmd('M5 patclear'), /^M \[PAT\] clear refused \(serial\): sending/);
-      check(true, '送信中は覚えているパターンを消さない（rev.70）');
+      /* 送信中の消去 (rev.72。rev.70・71 は消さなかった): 編んだ段 (履歴) だけを消し、先読みのキュー (SRパタコンが ACK を
+         待っているパス) は残すので、そのまま続きを編める */
+      const ackC = acksNow();
+      await actWait(() => hostCmd('M5 patclear'), /^M \[PAT\] cleared knitted rows \(serial\): sending, queue kept/);
+      hostCmd('M5 hist'); await waitLine(/^M \[HIST\] passes/, 5000);
+      check(/\[HIST\] passes 0 /.test([...m5Lines].reverse().find((l) => /^\[HIST\] passes/.test(l))), '送信中の消去は編んだ段（履歴）を消す（rev.72）');
+      await knit1();
+      check(acksNow() > ackC && m5Lines.some((l) => /^\[KNIT\] done row \d+ -> ACK/.test(l)), '送信中に消去しても、先読みのパスでそのまま続きを編む（ACK も返る。rev.72）');
+      if (TAB5) await m5shot('erased-sending');
       await click('ストップ'); await sleep(1500);
       if (TAB5) {
         const bc = t5Btn(10);
@@ -424,9 +469,54 @@ function compareKnitting(stoppedPass) {
         await actWait(() => touch(b.x + b.w / 2, b.y + b.h / 2, 2600), /^M \[CAL\] cleared: link released \(kick\)/, 8000);
         check(true, 'Tab5 の「切断」（長押し）で M5 が空通しの結果を消す');
         check(m5Lines.some((l) => /^\[PAT\] cleared \(kick\)/.test(l)), 'Tab5 の「切断」でも覚えているパターンを消す（rev.70）');
-        await sleep(1500); await m5shot('released');
+        await sleep(1500);
+        const l7 = fs.readFileSync(LOGF, 'utf8').split('\n').filter((l) => /^[\d.]+ LCD7 /.test(l)).pop() || '';
+        check(!/空通し位置/.test(l7) && !/編直し位置/.test(l7) && /消去/.test(l7) && !m5Lines.some((l) => /^\[T5\] btn (2|11) /.test(l)),
+          'Tab5 の下のボタンに「空通し位置」「編直し位置」はない（rev.74）');
+        check(!m5Lines.some((l) => l.startsWith('[T5] btn 5 ')) && !fs.readFileSync(LOGF, 'utf8').split('\n').some((l) => /^[\d.]+ LCD7 .*WiFi設定/.test(l)),
+          'Tab5 の下のボタンに「WiFi設定」はない（rev.72。WiFi 設定は起動時に画面を押したまま）');
+        await m5shot('released');
       }
       await shot('release');
+    } else if (opt.scenario === 'reposition') {
+      /* キャリッジを数えずに動かしたあと (リリースして平編みせずに移した。rev.73): 左行きのパスのあと、キャリシムの home R で
+         パルスを出さずに右端へ移し、もう一度左行き。M5 には同じ向きが続いて見えるが、止まる前に区間の外まで出ていたので
+         新しいパスとして扱い、ポイントカムで位置を合わせ直す。位置ずれ (警告 4・音声 15「空通しをやり直してください」) は出さず、
+         そのパスも選針する。空通しの結果 (ポイントカム・カーソルの位置) は消えない */
+      await calibrate(false);
+      await click('スタート'); await sleep(1500);
+      const knit1 = async () => { hostCmd('SIM p'); await waitLine(/^Y @IDLE/, 30000); await sleep(900); };
+      const off0 = () => m5Lines.filter((l) => /\[KNIT\] position off/.test(l)).length;
+      await knit1();                                   // 1: 右端から左へ
+      const s0 = off0();
+      await sim('home R', /^Y /); await sleep(1200);   // 数えずに右端へ (リリースして移したのと同じ)
+      await knit1();                                   // 2: また左へ (M5 から見ると同じ向き)
+      check(m5Lines.some((l) => /^\[KNIT\] new pass in the same direction/.test(l)), '止まる前に区間の外まで出ていたので、同じ向きでも新しいパスとして扱う（rev.73）');
+      await knit1(); await knit1();                    // 3: 右へ・4: 左へ
+      check(off0() === s0 && !m5Lines.some((l) => /\[VOICE\] 15 /.test(l)), '数えずに動かしても、位置ずれ（音声 15「空通しをやり直してください」）を出さない（rev.73）');
+      check(/空通し ✓/.test(await bodyText()) && m5Lines.filter((l) => /^\[CAL\] OK/.test(l)).length === 1, '空通しの結果（ポイントカム・カーソルの位置）は消えず、空通しをやり直さない');
+      /* ポイントカムの間でリリース (rev.73): 5 パス目 (右へ) を区間の途中で止め、一時停止 → 数えずに左端へ移す → 1 段戻す。
+         rev.72 までは選針したまま (区間を抜けたことが分からない) で、戻す (rewind) を受け付けなかった。
+         段を変えたら、次は同じ向き (右へ) でも新しいトラバースとしてポイントカムで位置を合わせ直す */
+      const bw = waitLine(/^M \[KNIT\] bind row/, 15000);
+      hostCmd('SIM p'); await bw; await sleep(150); hostCmd('SIM s'); await waitLine(/^Y @IDLE/, 10000); await sleep(600);
+      await actWait(() => hostCmd('M5 pause'), /^M \[DEV\] pause/);
+      await sim('home L', /^Y /); await sleep(1200);   // 数えずに左端へ (リリースして移したのと同じ)
+      await actWait(() => hostCmd('M5 rewind 1'), /^M \[REW\] to hist \d+ \(1 rows back/);
+      check(m5Lines.some((l) => /^\[REW\] the pass in the window was abandoned/.test(l)), 'ポイントカムの間で止めて一時停止したあとも戻せる（選針していたパスはやめる。rev.73）');
+      const s1 = off0();
+      await knit1();                                   // 編み直し: 右へ (M5 から見ると止める前と同じ向き)
+      check(m5Lines.some((l) => /^\[REW\] bind hist/.test(l)) && off0() === s1 && !m5Lines.some((l) => /\[VOICE\] 15 /.test(l)),
+        '段を変えたあとは、同じ向きでもポイントカムの外から新しく始め、位置ずれにせずに編み直す（rev.73）');
+      if (!m5Lines.some((l) => /\[DEV\] resume \(auto\)/.test(l))) await waitLine(/^M \[DEV\] resume \(auto\)/, 5000).catch(() => {});
+      await knit1();                                   // 再開: 途中でやめたパス (5 パス目の段) をもう一度
+      await click('ストップ'); await sleep(1500);
+      // キャリシムは途中で止めたパスを記録しない (@ABORT) ので、比べるのは 6 パス (4 パス・編み直し 1・やめたパスの段をもう一度)
+      const n = compareKnitting(-1), kpN = compareKnitting.kp, rowOf = (k) => k.frame[1] | (k.frame[2] << 8);
+      const ab = +/^\[KNIT\] bind row (\d+)/.exec([...m5Lines].filter((l) => /^\[KNIT\] bind row/.test(l)).slice(-2)[0])[1];
+      check(n === 6 && kpN.filter((k) => k.rep).length === 1 && rowOf(kpN[5]) === ab,
+        `数えずに動かしたあとも選針し、やめたパスの段（送出段 ${ab}）は再開のあとにもう一度編む（${n}/6 パス）`);
+      await shot('reposition');
     } else if (opt.scenario === 'calfail') {
       // カーソル 2 つ: 空通しは「カーソルが2つ以上」で不一致になり、スタートできない
       await calibrate(false);
@@ -436,10 +526,27 @@ function compareKnitting(stoppedPass) {
       await shot('calfail');
     } else {
       const left = opt.side === 'L';
-      if (left) { await sim('l', /^Y @IDLE side=L/); await sleep(300); await click('左端'); await sleep(500); }
+      // 開始側は選ばない (rev.74): アプリに開始側のボタンはなく、キャリシムを左端に置いて動かすだけ
+      check(!(await p.$$(`xpath/.//button[normalize-space(.)="左端" or normalize-space(.)="右端"]`)).length, 'アプリに空通しの開始側（左端・右端）のボタンはない（rev.74）');
+      if (left) { await sim('l', /^Y @IDLE side=L/); await sleep(300); }
+      if (opt.dirlag) { await sim('dirlag ' + opt.dirlag); await sleep(300); }
+      const vc0 = m5Lines.length;
       await calibrate(left);
       const calOk = /空通し ✓/.test(await bodyText());
       check(calOk, 'アプリが「空通し ✓」になった');
+      // 置き場所の案内 (rev.74): 音声 35 (左右を言わない)、アプリも「左右どちらかへ」。開始側は動かした向きで決まる
+      const vNew = m5Lines.slice(vc0);
+      check(vNew.some((l) => /^\[VOICE\] 35 /.test(l)) && !vNew.some((l) => /^\[VOICE\] 0[127] /.test(l)),
+        '空通しを始めると音声 35「キャリッジをポイントカムの外に置いて、空通ししてください」で案内する（開始側の 01／02・向きが違う 07 は出さない。rev.74）');
+      check(/左右どちらか/.test(guideSeen), `空通しを押した直後のアプリの案内は左右どちらからでもよいと出す（${guideSeen}。rev.74）`);
+      const outs = vNew.filter((l) => /^\[CAL\] out: from the/.test(l));
+      check(outs.length > 0 && outs[outs.length - 1].includes(left ? 'from the left end' : 'from the right end'),
+        `M5 が動かした向きで${left ? '左端' : '右端'}から始めたと決める（${outs.map((l) => l.replace('[CAL] out: ', '')).join(' → ')}。rev.74）`);
+      if (opt.dirlag) {
+        check(outs.length === 2 && outs[0].includes(left ? 'from the right end' : 'from the left end'),
+          `ICD が ${opt.dirlag} 目遅れて切り替わると、最初の数目を往路に数えず、新しい向きで往路をやり直す（rev.74）`);
+        await sim('dirlag 0'); await sleep(300);     // 編み込みは dirlag なしで比べる
+      }
       await shot('calibrated');
       if (calOk) {
         await click('スタート'); await sleep(1500);
