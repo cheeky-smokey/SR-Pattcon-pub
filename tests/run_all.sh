@@ -2,7 +2,7 @@
 # 回帰試験をすべて流す (tests/README.md)
 #   1. ホスト版のビルド (M5キャリコン・キャリッジシミュレータ・結合プログラム。スケッチ由来の警告 0 件)
 #   2. キャリッジシミュレータの単体試験 (g++)
-#   3. ビューアの試験 (ヘッドレス Chrome)
+#   3. ビューアの試験・アプリのパターン集のタグと検索の試験 (ヘッドレス Chrome。タグは rev.77)
 #   4. 結合試験 (SRパタコン ⇔ M5キャリコン ⇔ キャリッジシミュレータ。M5 は Core2 と Tab5 (HOST_BOARD=tab5)。rev.68。空通しの結果の保持は rev.69。編み直し側は rev.72。
 #      空通しの開始側と編み直しの端を選ばない (動かした向きで決まる・ICD の切り替わり遅れ) は rev.74)
 # 使い方: bash tests/run_all.sh [--quick]   --quick は結合試験を 2 色の 1 本だけにする
@@ -29,6 +29,9 @@ run "キャリッジシミュレータの単体試験" "$B/sim_test"
 
 echo "== ビューア"
 run "ビューア" node viewer/viewer_test.js
+
+echo "== アプリ: パターン集のタグと検索"
+run "アプリ: パターン集のタグと検索" node app/library_tags_test.js
 
 echo "== 結合試験"
 E=e2e/e2e.js; D=e2e/data
