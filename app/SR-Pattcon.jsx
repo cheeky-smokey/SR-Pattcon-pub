@@ -4,7 +4,7 @@ import {
   MoreHorizontal, Copy, Scissors, ClipboardPaste, Trash2, FlipHorizontal2,
   FlipVertical2, RotateCw, LayoutGrid, Check, X, Plus, Download, Upload,
   ZoomIn, ZoomOut, ChevronUp, ChevronDown, ChevronLeft, ChevronRight,
-  Minimize2, Maximize2, FlipHorizontal, AlertTriangle, Eye, Library, BookPlus, Wifi, FolderOpen, Save, FileText, StickyNote
+  Minimize2, Maximize2, FlipHorizontal, AlertTriangle, Eye, Library, BookPlus, Wifi, FolderOpen, Save, FileText, StickyNote, Tag, Search
 } from "lucide-react";
 
 /* ============================== 表示言語 (i18n) ============================== */
@@ -217,6 +217,22 @@ const I18N = {
     "kc.stop": "停止 ",
     "kc.recheck": "再確認{n}件",
     "kc.search": "検索",
+    "kc.step.search": "検索",
+    "kc.step.pick": "M5キャリコンを選ぶ",
+    "kc.step.calib": "空通し",
+    "kc.step.start": "スタート",
+    "kc.step.knit": "編む",
+    "kc.step.skip": "（不要）",
+    "kc.next.label": "次は：",
+    "kc.next.search": "「検索」を押して M5キャリコンを探してください",
+    "kc.next.pick": "見つかった M5キャリコンのボタンを押して接続してください",
+    "kc.next.calib": "「空通し」を押し、キャリッジをポイントカムの外から端まで往復させてください",
+    "kc.next.start": "「▶ スタート」を押すと編み始めます",
+    "kc.next.knit": "キャリッジを M5キャリコンの矢印の向きへ動かして編んでください",
+    "kc.next.scanning": "検索中です。しばらくお待ちください",
+    "kc.next.connecting": "接続しています…",
+    "kc.next.calBusy": "キャリッジを端まで動かして、戻してください",
+    "kc.next.ready": "M5キャリコンの応答を待っています",
     "kc.mock": "模擬サーバ",
     "kc.ackWait": "ACK待ち",
     "kc.mockNoCar": "キャリッジなし",
@@ -480,6 +496,68 @@ const I18N = {
     "lib.noEdit": "編集モードでは使えません",
     "lib.datTip": "このパターンをSRDS一式(SRDS.zip)で保存",
     "lib.delTip": "このパターンをパターン集から削除",
+    "lib.tagEditTip": "このパターンのタグを編集",
+    "lib.tagAdd": "タグ",
+    "lib.tagFilterTip": "このタグで絞り込む（もう一度押すと外す）",
+    "lib.searchPh": "タグ・番号で検索（例: #雪 ノル）",
+    "lib.searchTip": "「検索」か Enter で絞り込みます。空白で区切ると全部を含むパターンだけを出します。#タグ はタグの完全一致、#なしはタグと番号の部分一致（かな・カナ、大文字・小文字、全角・半角を区別しない）",
+    "lib.searchRun": "検索",
+    "lib.searchRunTip": "検索欄の語で絞り込む（Enter でも）",
+    "lib.fuzzy": "あいまい",
+    "lib.fuzzyTip": "あいまい検索: #なしの語を、表記ゆれ（濁点・小さい仮名・長音・空白の有無）と打ち間違い（3〜5字は1字、6字以上は2字まで。隣の字の入れ替えも1字）を許してタグと比べます。#タグ と番号はいつも正確に比べます",
+    "lib.hitFuzzy": "（あいまい {n}件）",
+    "lib.fuzzyHit": "あいまい",
+    "lib.fuzzyHitTip": "あいまい検索で合ったパターン",
+    "lib.bulkBtn": "{n}件にタグ",
+    "lib.bulkTip": "表示中の {n}件にまとめてタグを付ける・外す",
+    "lib.searchClear": "検索を消す",
+    "lib.hitN": "{h} / {n}件",
+    "lib.noHit": "条件に合うパターンがありません。",
+    "lib.allTagsTip": "パターン集で使っているタグ（数は付いている件数。押すと絞り込み）",
+    "tag.title": "{name} のタグ",
+    "tag.label": "タグ",
+    "tag.ph": "#ノルディック #雪 #2色",
+    "tag.help": "空白・読点・カンマ・# で区切って入力します。1件に{max}個・1個{len}字まで。先頭の # は付けても付けなくてもかまいません。タグはパターン集ファイルに一緒に保存されます。",
+    "tag.preview": "保存されるタグ",
+    "tag.none": "（なし）",
+    "tag.over": "{max}個を超えた分（{n}個）は入りません",
+    "tag.used": "パターン集で使っているタグ（押すと追加）",
+    "tag.renameTip": "押すと名前を変えられます（Enter で決定、Esc でやめる。空にすると外す）",
+    "tag.removeTip": "#{t} を外す",
+    "tag.chipHelp": "タグを押すと名前を変えられます。× でそのタグを外します。",
+    "tag.clear": "すべて外す",
+    "tag.clearTip": "このパターンのタグをすべて外す（「保存」で確定）",
+    "say.tagsSet": "{name} のタグを {tags} にしました",
+    "say.tagsCleared": "{name} のタグを外しました",
+    "say.withTags": "・タグ {n}件",
+    "bulk.title": "{n}件のタグをまとめて変更",
+    "bulk.scopeQ": "検索「{q}」で絞り込んだ {n}件",
+    "bulk.scopeAll": "パターン集の全 {n}件",
+    "bulk.range": "（{a} 〜 {b}）",
+    "bulk.one": "（{a}）",
+    "bulk.add": "付ける",
+    "bulk.remove": "外す",
+    "bulk.rename": "置き換える",
+    "bulk.labelAdd": "付けるタグ",
+    "bulk.labelRemove": "外すタグ",
+    "bulk.labelFrom": "置き換えるタグ（変える前）",
+    "bulk.labelTo": "新しいタグ（変えた後）",
+    "bulk.toPh": "#ノルディック",
+    "bulk.effRename": "{n}件のうち {c}件のタグが置き換わります",
+    "bulk.runRename": "{c}件で置き換える",
+    "say.bulkRename": "{c}件の {tags} を {to} に置き換えました{short}",
+    "bulk.effAdd": "{n}件のうち {c}件にタグが付きます（すでに付いているタグは重ねません）",
+    "bulk.effRemove": "{n}件のうち {c}件からタグが外れます",
+    "bulk.effNone": "変わるパターンはありません",
+    "bulk.effShort": "　{s}件は1件{max}個の上限のため一部が付きません",
+    "bulk.usedRemove": "対象のパターンに付いているタグ（押すと追加）",
+    "bulk.help": "空白・読点・カンマ・# で区切って入力します。付けるときは今のタグのあとに足します（1件{max}個まで）。タグを変えたら「パターン集を保存」で保存してください。",
+    "bulk.runAdd": "{c}件に付ける",
+    "bulk.runRemove": "{c}件から外す",
+    "say.bulkAdd": "{c}件に {tags} を付けました{short}",
+    "say.bulkRemove": "{c}件から {tags} を外しました",
+    "say.bulkNone": "変わったパターンはありません",
+    "say.bulkShort": "（{s}件は上限{max}個のため一部付いていません）",
     "ctrl.tip1": "2色は1パスなので、制御ビット(ブザー・指示ビット)は色1パスに付けます(選ぶ必要はありません)",
     "ctrl.tipN": "ブザーと制御ビットを付ける色パスを選ぶ(色1〜色{m})。選んだパスだけを表示し、制御マスを押すとそのパスのビットが切り替わる。最終の色{p}パスは地色のパスなので選べない",
     "ctrl.opt1": "色1(レース・すべり目)",
@@ -795,6 +873,22 @@ const I18N = {
     "kc.stop": "Stop ",
     "kc.recheck": "rechecking {n}",
     "kc.search": "Search",
+    "kc.step.search": "Search",
+    "kc.step.pick": "Pick M5 controller",
+    "kc.step.calib": "Calibrate",
+    "kc.step.start": "Start",
+    "kc.step.knit": "Knit",
+    "kc.step.skip": " (n/a)",
+    "kc.next.label": "Next: ",
+    "kc.next.search": "Press \"Search\" to find your M5 controller",
+    "kc.next.pick": "Press a found M5 controller to connect",
+    "kc.next.calib": "Press \"Calibrate\", then move the carriage from outside the point cams to the end and back",
+    "kc.next.start": "Press \"▶ Start\" to begin knitting",
+    "kc.next.knit": "Move the carriage the way the M5 controller's arrow points",
+    "kc.next.scanning": "Searching… please wait",
+    "kc.next.connecting": "Connecting…",
+    "kc.next.calBusy": "Move the carriage to the end and back",
+    "kc.next.ready": "Waiting for the M5 controller",
     "kc.mock": "Mock server",
     "kc.ackWait": "ACK delay",
     "kc.mockNoCar": "No carriage",
@@ -1058,6 +1152,68 @@ const I18N = {
     "lib.noEdit": "Not available in edit mode",
     "lib.datTip": "Save this pattern as an SRDS set (SRDS.zip)",
     "lib.delTip": "Delete this pattern from the library",
+    "lib.tagEditTip": "Edit the tags of this pattern",
+    "lib.tagAdd": "Tags",
+    "lib.tagFilterTip": "Filter by this tag (tap again to remove)",
+    "lib.searchPh": "Search tags or numbers (e.g. #snow nor)",
+    "lib.searchTip": "Press Search or Enter to filter. Words separated by spaces must all match. #tag matches a whole tag; a word without # matches part of a tag or the pattern number (ignoring case, full/half width and hiragana/katakana)",
+    "lib.searchRun": "Search",
+    "lib.searchRunTip": "Filter by the words in the search box (or press Enter)",
+    "lib.fuzzy": "Fuzzy",
+    "lib.fuzzyTip": "Fuzzy search: words without # also match tags with spelling variants (voiced marks, small kana, long vowels, spaces) and typos (1 for 3-5 characters, 2 for 6 or more; swapping two neighbours counts as 1). #tags and pattern numbers are always matched exactly",
+    "lib.hitFuzzy": " ({n} fuzzy)",
+    "lib.fuzzyHit": "fuzzy",
+    "lib.fuzzyHitTip": "Matched by fuzzy search",
+    "lib.bulkBtn": (p) => `Tag ${p.n}`,
+    "lib.bulkTip": "Add or remove tags on the {n} pattern(s) shown",
+    "lib.searchClear": "Clear search",
+    "lib.hitN": "{h} / {n}",
+    "lib.noHit": "No patterns match.",
+    "lib.allTagsTip": "Tags used in the library (the number is how many patterns have it; tap to filter)",
+    "tag.title": "Tags for {name}",
+    "tag.label": "Tags",
+    "tag.ph": "#nordic #snow #2colors",
+    "tag.help": "Separate tags with spaces, commas or #. Up to {max} tags per pattern, {len} characters each. The leading # is optional. Tags are saved in the library file.",
+    "tag.preview": "Tags to save",
+    "tag.none": "(none)",
+    "tag.over": "Tags beyond {max} ({n}) are left out",
+    "tag.used": "Tags used in the library (tap to add)",
+    "tag.renameTip": "Tap to rename (Enter to confirm, Esc to cancel; empty removes it)",
+    "tag.removeTip": "Remove #{t}",
+    "tag.chipHelp": "Tap a tag to rename it. × removes it.",
+    "tag.clear": "Remove all",
+    "tag.clearTip": "Remove all tags of this pattern (confirm with Save)",
+    "say.tagsSet": "Set the tags of {name} to {tags}",
+    "say.tagsCleared": "Removed the tags of {name}",
+    "say.withTags": (p) => `, ${p.n} tagged`,
+    "bulk.title": (p) => `Change tags of ${p.n} ${plural(p.n, "pattern", "patterns")}`,
+    "bulk.scopeQ": (p) => `${p.n} ${plural(p.n, "pattern", "patterns")} found by "${p.q}"`,
+    "bulk.scopeAll": (p) => `All ${p.n} ${plural(p.n, "pattern", "patterns")} in the library`,
+    "bulk.range": " ({a} to {b})",
+    "bulk.one": " ({a})",
+    "bulk.add": "Add",
+    "bulk.remove": "Remove",
+    "bulk.rename": "Rename",
+    "bulk.labelAdd": "Tags to add",
+    "bulk.labelRemove": "Tags to remove",
+    "bulk.labelFrom": "Tags to replace (before)",
+    "bulk.labelTo": "New tag (after)",
+    "bulk.toPh": "#nordic",
+    "bulk.effRename": "The tags will be replaced on {c} of {n}",
+    "bulk.runRename": "Replace on {c}",
+    "say.bulkRename": "Replaced {tags} with {to} on {c} pattern(s){short}",
+    "bulk.effAdd": "{c} of {n} will get the tags (tags already there are not repeated)",
+    "bulk.effRemove": "The tags will be removed from {c} of {n}",
+    "bulk.effNone": "No pattern would change",
+    "bulk.effShort": " ({s} reach the limit of {max} tags and will not get all of them)",
+    "bulk.usedRemove": "Tags on these patterns (tap to add)",
+    "bulk.help": "Separate tags with spaces, commas or #. Added tags go after the current ones (up to {max} per pattern). Save the library afterwards.",
+    "bulk.runAdd": "Add to {c}",
+    "bulk.runRemove": "Remove from {c}",
+    "say.bulkAdd": "Added {tags} to {c} pattern(s){short}",
+    "say.bulkRemove": "Removed {tags} from {c} pattern(s)",
+    "say.bulkNone": "No pattern changed",
+    "say.bulkShort": " ({s} reached the limit of {max} tags)",
     "ctrl.tip1": "2 colors use 1 pass, so the control bits (buzzer and indicator bits) go on the color 1 pass (no choice needed)",
     "ctrl.tipN": "Choose the color pass for the buzzer and control bits (color 1 to {m}). Only that pass is shown, and tapping a control cell toggles its bit. The last pass ({p}) knits the background and cannot be chosen",
     "ctrl.opt1": "Color 1 (lace, slip)",
@@ -1257,9 +1413,9 @@ const DBLTAP_MS = 500;
 const DBLTAP_SLOP = 24;
 /* 画面に出す版表記。4形式(.tsx / .jsx / _cdn.html / _offline.html)のどれを開いているのか、
    また古いファイルが残っていないかを画面で見分けるために出す。機能を変えたら必ず更新する。 */
-const APP_REV = "rev.74";
+const APP_REV = "rev.78";
 /* 版の日付。APP_REV と一緒に更新する(ヘッダーの版表示のツールチップに出す) */
-const APP_DATE = "2026-12-06";
+const APP_DATE = "2026-12-14";
 const ctrlSymbol = (nib) => CTRL_SYM[(nib || 0) & 7] || "";
 /* 4bitニブルのビット順を反転(bit0<->bit3, bit1<->bit2)。U-BOX/PC10バイナリ<->内部表現の変換に使う。 */
 const nib4rev = (n) => (((n & 1) << 3) | ((n & 2) << 1) | ((n & 4) >> 1) | ((n & 8) >> 3)) & 0xf;
@@ -1805,6 +1961,7 @@ function buildZip(files) {
                     "grid": [r本の文字列。grid[0]=最上段、1文字=1目の色番号 "0".."7"],
                     "control": [r個。第1パス(デザイン段)の制御4bit。多色で a を外した段は bit4(CTRL_A_OFF)も立つ(0..31)],
                     "passControl": [r個。null または パスごとの制御4bit](全段 null なら省略),
+                    "tags": [検索用のタグ(文字列。# は付けない)](無ければ省略。rev.77),
                     "crc32": 8桁16進 } ]
    }
    1エントリを1行に書き、差分や目視での確認をしやすくする。crc32 は正規形(libNormalize)の値を決まった順に
@@ -1861,7 +2018,147 @@ const LIB_MEMO_MAX = 2000;
 /* メモを保存用にそろえる。改行を \n にし、各行の行末の空白と末尾の空行を落として上限で切る。
    保存と読み込みで同じ関数を通すので、書き出した文字列を読み戻すと必ず同じになる。 */
 const libNormMemo = (raw) => String(raw == null ? "" : raw)
-  .replace(/\r\n?/g, "\n").replace(/[ \t\u3000]+$/gm, "").replace(/\n+$/, "").slice(0, LIB_MEMO_MAX);
+  .replace(/\r\n?/g, "\n").replace(/[ \t　]+$/gm, "").replace(/\n+$/, "").slice(0, LIB_MEMO_MAX);
+
+/* パターン集の各パターンのタグ(検索用のメタデータ。rev.77)。エントリの tags に文字列の配列で持ち、
+   パターン集ファイルではエントリの "tags" に書く(無ければキーごと省く)。
+   ・タグは図案ではないので crc32 には含めない(ファイルを手で書き換えてタグを足しても要確認にならない)。
+   ・version は上げない。tags を知らない版のアプリはこのキーを読み飛ばすだけで、パターンは今までどおり読める
+     (その版で保存し直すとタグは消える)。
+   ・U-BOX・PC10・SRテキストには入れる場所がないので、書き出すとタグは失われる。 */
+const LIB_TAG_MAX = 10;   // 1件あたりの個数
+const LIB_TAG_LEN = 32;   // 1個あたりの文字数(rev.78 で 20 → 32。ファイル名のタグが切れにくいように)
+/* 入力の区切り: 空白(全角を含む)・読点・カンマ・#。NFKC のあとなので全角の ＃ ， も半角になっている */
+const LIB_TAG_SEP = /[\s,、#]+/;
+/* 比べるときの形。NFKC(全角英数・半角カナをそろえる)、小文字、カタカナ → ひらがな */
+const tagKey = (t) => String(t).normalize("NFKC").toLowerCase()
+  .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+/* タグを保存用にそろえる。配列(ファイル)でも文字列(入力欄)でもよい。NFKC にして区切りで分け、
+   1個 LIB_TAG_LEN 字・全体 LIB_TAG_MAX 個までにし、tagKey が同じものは最初の1つだけ残す。
+   保存と読み込みで同じ関数を通すので、書き出したものを読み戻すと必ず同じになる。 */
+function libNormTags(raw) {
+  const src = Array.isArray(raw) ? raw.filter((t) => typeof t === "string") : [String(raw == null ? "" : raw)];
+  const out = [], seen = new Set();
+  for (const s of src) {
+    for (const p of s.normalize("NFKC").split(LIB_TAG_SEP)) {
+      const t = Array.from(p).slice(0, LIB_TAG_LEN).join("");   // サロゲートペアを割らない
+      if (!t) continue;
+      const k = tagKey(t);
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(t);
+      if (out.length >= LIB_TAG_MAX) return out;
+    }
+  }
+  return out;
+}
+/* 読み込んだファイルの名前から検索用のタグを作る(rev.78。U-BOX・PC10 の読み込みで使う)。
+   フォルダと拡張子を外し、タグの区切りになる文字(空白・カンマ・読点・#)は「_」にして1つのタグにする
+   (「雪柄 2色.bin」→「雪柄_2色」)。そのあと libNormTags を通すので、長い名前は LIB_TAG_LEN 字で切れる。
+   名前が無ければ ""。 */
+function fileNameTag(name) {
+  const base = String(name || "").replace(/^.*[\\/]/, "").replace(/\.[^.]*$/, "");
+  const t = base.normalize("NFKC").replace(/[\s,、#]+/g, "_").replace(/^_+|_+$/g, "");
+  return libNormTags([t])[0] || "";
+}
+/* エントリにタグ tag を足す(今のタグのあと。同じタグは重ねず、上限を超えれば付かない) */
+const withFileTag = (e, tag) => (tag ? { ...e, tags: libNormTags([...(e.tags || []), tag]) } : e);
+/* 入力欄の文字列から取り出せるタグの数(上限で切る前)。上限を超えたことを知らせるのに使う */
+const tagCountRaw = (s) => new Set(String(s || "").normalize("NFKC").split(LIB_TAG_SEP).filter(Boolean)
+  .map((t) => tagKey(Array.from(t).slice(0, LIB_TAG_LEN).join("")))).size;
+/* 曖昧検索で比べる形(rev.77)。tagKey に加えて濁点・半濁点を外し、小さい仮名を大きくし、長音・中黒・空白・記号を除く。
+   (「ボーダー」「ぼーだ」「ほた」は同じ形になる)。そのうえで打ち間違いを下の編集距離で吸収する。 */
+const SMALL_KANA = { "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お", "っ": "つ", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "ゎ": "わ", "ゕ": "か", "ゖ": "け" };
+const fuzzyKey = (t) => tagKey(t).normalize("NFD").replace(/[\u3099\u309a]/g, "").normalize("NFC")
+  .replace(/[ぁぃぅぇぉっゃゅょゎゕゖ]/g, (c) => SMALL_KANA[c]).replace(/[ー〜~・･\s\-_./]/g, "");
+/* 語の長さ(fuzzyKey の字数)に応じて許す打ち間違いの数(挿入・削除・置き換え)。2字までは 0(部分一致だけ)、3〜5字は 1、6字以上は 2 */
+const fuzzyTol = (m) => (m <= 2 ? 0 : m <= 5 ? 1 : 2);
+/* 語 a が文字列 b のどこかに、編集距離 k 以内で現れるか(近似部分一致。Sellers の方法に、
+   隣り合う2字の入れ替え(fiar → fair)も1つの打ち間違いと数える OSA を加えたもの) */
+function approxIn(a, b, k) {
+  const A = Array.from(a), B = Array.from(b), m = A.length;
+  if (!m) return true;
+  if (k === 0) return b.includes(a);
+  let pp = new Array(m + 1).fill(0), prev = new Array(m + 1), cur = new Array(m + 1);
+  for (let i = 0; i <= m; i++) prev[i] = i;
+  if (prev[m] <= k) return true;
+  for (let j = 1; j <= B.length; j++) {
+    cur[0] = 0;
+    for (let i = 1; i <= m; i++) {
+      let v = Math.min(prev[i] + 1, cur[i - 1] + 1, prev[i - 1] + (A[i - 1] === B[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && A[i - 1] === B[j - 2] && A[i - 2] === B[j - 1]) v = Math.min(v, pp[i - 2] + 1);
+      cur[i] = v;
+    }
+    if (cur[m] <= k) return true;
+    const t = pp; pp = prev; prev = cur; cur = t;
+  }
+  return false;
+}
+/* 検索語を解く。空白で区切った語をすべて満たすものだけを通す(AND)。
+   「#語」はタグの完全一致、「語」はタグかパターン番号の部分一致。比べるのは tagKey の形どうし。
+   f は曖昧検索で比べる形(fuzzyKey)。 */
+function libParseQuery(q) {
+  const terms = [];
+  for (const w of String(q || "").normalize("NFKC").split(/\s+/)) {
+    if (!w) continue;
+    if (w[0] === "#") { const k = tagKey(w.replace(/^#+/, "")); if (k) terms.push({ exact: true, k }); }
+    else terms.push({ exact: false, k: tagKey(w), f: fuzzyKey(w) });
+  }
+  return terms;
+}
+/* パターン集を検索する。nameOf(i) はパターン番号。fuzzy なら「#」なしの語をタグと曖昧にも比べる
+   (パターン番号は曖昧にしない。「#タグ」はいつも完全一致)。
+   返り値 { hits: 合った位置, fuzzy: 曖昧一致でだけ合った位置の Set }。
+   タグの種類はパターンの数より少ないので、語ごとに合うタグを先に求めてから各パターンを見る。 */
+function libSearch(entries, nameOf, terms, fuzzy) {
+  const hits = [], fz = new Set();
+  if (!terms.length) { for (let i = 0; i < entries.length; i++) hits.push(i); return { hits, fuzzy: fz }; }
+  const keys = new Map();                          // tagKey → fuzzyKey(パターン集で使っているタグ)
+  for (const e of entries) for (const t of e.tags || []) { const k = tagKey(t); if (!keys.has(k)) keys.set(k, fuzzyKey(t)); }
+  const sets = terms.map((t) => {
+    if (t.exact) return { strict: new Set(keys.has(t.k) ? [t.k] : []), loose: new Set() };
+    const strict = new Set(), loose = new Set(), tol = fuzzyTol(Array.from(t.f).length);
+    for (const [k, f] of keys) {
+      if (k.includes(t.k)) strict.add(k);
+      else if (fuzzy && t.f && approxIn(t.f, f, tol)) loose.add(k);
+    }
+    return { strict, loose };
+  });
+  for (let i = 0; i < entries.length; i++) {
+    const ks = (entries[i].tags || []).map(tagKey), nk = nameOf(i).toLowerCase();
+    let ok = true, loose = false;
+    for (let n = 0; n < terms.length && ok; n++) {
+      const t = terms[n], S = sets[n];
+      if ((!t.exact && nk.includes(t.k)) || ks.some((k) => S.strict.has(k))) continue;
+      if (ks.some((k) => S.loose.has(k))) { loose = true; continue; }
+      ok = false;
+    }
+    if (ok) { hits.push(i); if (loose) fz.add(i); }
+  }
+  return { hits, fuzzy: fz };
+}
+/* まとめてタグを付ける・外す・置き換える(rev.77)。tags・to は libNormTags でそろえたもの。
+   add: 今のタグのあとに足す。remove: tags と同じタグ(tagKey)を除く。
+   rename: tags と同じタグをその位置で to に置き換える(tags が1つも無いパターンは変えない)。
+   どれも libNormTags を通すので、同じタグは重ならず、上限(LIB_TAG_MAX)を超える分は付かない。
+   返り値 { tags: 新しいタグ, changed: 変わったか, short: 上限で付かなかったタグがあるか } */
+function bulkTags(cur, tags, mode, to) {
+  const before = cur || [];
+  let next, want = [];
+  if (mode === "remove") {
+    const rm = new Set(tags.map(tagKey));
+    next = before.filter((t) => !rm.has(tagKey(t)));
+  } else if (mode === "rename") {
+    const rm = new Set(tags.map(tagKey));
+    if (before.some((t) => rm.has(tagKey(t)))) {
+      next = libNormTags(before.flatMap((t) => (rm.has(tagKey(t)) ? to || [] : [t])));
+      want = to || [];
+    } else next = before.slice();
+  } else { next = libNormTags([...before, ...tags]); want = tags; }
+  const have = new Set(next.map(tagKey));
+  const short = want.some((t) => !have.has(tagKey(t)));
+  const changed = next.length !== before.length || next.some((t, k) => t !== before[k]);
+  return { tags: next, changed, short };
+}
 
 /* エントリを保存用の正規形へ。長さを s / r にそろえ、値を範囲に収め、表示色を大文字にする。
    アプリ内で作られたエントリでは値は変わらない。 */
@@ -1926,6 +2223,8 @@ function libraryToJSON(entries, savedAt, memo) {
       control: n.control,
     };
     if (n.passControl.some((a) => a)) rec.passControl = n.passControl;
+    const tags = libNormTags(entries[i].tags);   // タグは crc32 に含めない(libNormTags の説明)
+    if (tags.length) rec.tags = tags;
     rec.crc32 = libChecksum(n);
     return JSON.stringify(rec);
   });
@@ -2028,6 +2327,12 @@ function parseLibraryJSON(text) {
     };
     const e = { s, r, grid, palette: n.palette, colors: n.colors, control };
     if (anyPc) e.passControl = passControl;
+    /* タグ(rev.77)。配列でなければ補正扱いにして捨てる。中身はそろえるだけで補正扱いにしない
+       (手で「#雪」のように書いても読める) */
+    if (x.tags != null) {
+      if (!Array.isArray(x.tags)) bad = true;
+      else { const tags = libNormTags(x.tags); if (tags.length) e.tags = tags; }
+    }
     res.entries.push(e);
     if (bad) res.fixed.push(i);
     if (typeof x.crc32 !== "string") res.noCrc.push(i);
@@ -2061,6 +2366,8 @@ function libSame(a, b) {
       for (let k = 0; k < w.length; k++) if (((uu[k] | 0) & 0xf) !== w[k]) return false;
     }
   }
+  const ta = libNormTags(a.tags), tb = b.tags || [];   // タグも一致を確かめる(rev.77)
+  if (ta.length !== tb.length || ta.some((t, k) => t !== tb[k])) return false;
   return clamp(Math.max(a.colors | 0, m, 1), 1, MAX_COLOR_NO) === b.colors;
 }
 
@@ -2385,6 +2692,12 @@ function kcFrameStatus(s) {
 /* 空通しで検知したカーソルの表示。最初を 0、2 つめ以降は進行方向へ何目あとか("0, +1目")。なければ「なし」 */
 const kcCurText = (c) => (c && c.list.length ? c.list.map((v, i) => (i === 0 ? "0" : `${v > 0 ? "+" : ""}${v}`)).join(", ") + (c.list.length > 1 ? tr("kc.cur.unit") : "") + (c.over ? " …" : "") : tr("kc.cur.none"));
 const kcCalOk = (st) => !!(st && st.calibrated && (st.phase === 4 || st.phase === 5));
+/* 次に押すボタン (rev.76)。接続から編み始めまでの手順のうち、いま押せて次に押すべきボタンだけをオレンジ (KC_NEXT) にし、
+   ほかの押せるボタンは落ち着いた灰色 (KC_IDLE) にする。KC_STEPS は編み機コントロールの手順の帯 (検索 → M5キャリコンを選ぶ →
+   空通し → スタート → 編む) の辞書キー (kc.step.*) */
+const KC_NEXT = { background: "#f5a623", color: "#1d1d1d", border: "1px solid #ffd27a", boxShadow: "0 0 0 3px rgba(245,166,35,.35)" };
+const KC_IDLE = { background: "#333a46", color: "#d7dbe2", border: "1px solid #444c5c" };
+const KC_STEPS = ["search", "pick", "calib", "start", "knit"];
 const kcDirText = (n) => (n === 1 ? tr("kc.dir.1") : n === 2 ? tr("kc.dir.2") : "");
 const kcArrow = (n) => (n === 1 ? "◀" : n === 2 ? "▶" : "・");
 /* 機器の LCD と同じ案内文(音声ガイドの内容)。st = STATUS。
@@ -2817,6 +3130,17 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
     : connected && devVer === 0 ? tr("kc.why.ready") : null;
   const calPh = cst ? cst.phase : 0;
   const calBusy = calCapable && (calPh === 2 || calPh === 3);   // 空通しの往路・復路の途中
+  /* 次に押すボタン (rev.76): search = 検索 / pick = 見つかった M5キャリコン / calib = 空通し / start = スタート。
+     探索中・接続中・空通しの往復中・READY 待ち・送信中は押すボタンがないので null (手順の帯には今していることを出す) */
+  const linking = wsState === "connecting" || wsState === "reconnecting";
+  const nextAct = running ? null
+    : noDevice ? (scanning || linking ? null : found.length ? "pick" : "search")
+    : needCal ? (calBusy || carAsk ? null : "calib")
+    : !startWhy && !over ? "start" : null;
+  const stepNow = running ? 4 : !noDevice ? (needCal ? 2 : 3) : found.length ? 1 : 0;   // 手順の帯の今の段 (KC_STEPS の添字)
+  const nextMsg = nextAct ? tr("kc.next." + nextAct)
+    : running ? tr("kc.next.knit") : scanning ? tr("kc.next.scanning") : linking ? tr("kc.next.connecting")
+    : calBusy ? tr("kc.next.calBusy") : connected && devVer === 0 ? tr("kc.next.ready") : "";
 
   useEffect(() => { patternRef.current = pattern; txRef.current = tx; }, [pattern, tx]);
   useEffect(() => { passNRef.current = passN; }, [passN]);
@@ -3385,6 +3709,23 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
         <button onClick={() => setDebug((v) => !v)} className="h-8 px-3 rounded text-xs" style={debug ? { background: "#3a4150", color: "#e6e9ee" } : { background: "#232833", color: "#8b93a1", border: "1px solid #333a46" }} title={tr("kc.debugTip")}>{tr("kc.debug")}{debug ? " ▾" : " ▸"}</button>
         <button onClick={onClose} className="h-8 px-3 rounded text-xs font-medium" style={{ background: "#333a46", color: "#c8cdd6" }}>{tr("ui.close")}</button>
       </header>
+      {/* 手順の帯 (rev.76): 検索 → M5キャリコンを選ぶ → 空通し → スタート → 編む。済んだ段は ✓、今の段はオレンジ。
+          次に押すボタン (nextAct) があれば「▶ 次は：」で何を押すかを出す。表示専用の機器 (v2) は空通しを「不要」にする */}
+      <div data-testid="kc-steps" className="flex flex-wrap items-center gap-2 px-3 py-2 border-b shrink-0" style={{ borderColor: "#2a2f38", background: "#151b24" }}>
+        {KC_STEPS.map((k, i) => {
+          const skip = i === 2 && connected && devVer > 0 && !calCapable;
+          const done = !skip && i < stepNow, now = i === stepNow;
+          return (
+            <span key={k} className="flex items-center gap-2">
+              {i > 0 && <span style={{ color: "#5f6875" }}>›</span>}
+              <span className="px-2 py-0.5 rounded text-xs font-semibold"
+                style={now ? { background: "#f5a623", color: "#1d1d1d", border: "1px solid #f5a623" } : done ? { color: "#7ee0a8", border: "1px solid #2f6b4f" } : { color: "#8b93a1", border: "1px solid #333a46" }}>
+                {done ? "✓ " : (i + 1) + ". "}{tr("kc.step." + k)}{skip ? tr("kc.step.skip") : ""}
+              </span>
+            </span>);
+        })}
+        {nextMsg && <span data-testid="kc-next" className="text-sm font-bold" style={{ color: nextAct ? "#f5a623" : "#d7dbe2", marginLeft: 4 }}>{nextAct ? "▶ " + tr("kc.next.label") : ""}{nextMsg}</span>}
+      </div>
       {/* 編み機コントローラー検索段：接続中は非表示（切断で再表示） */}
       {!connected && (
       <div className="flex flex-col gap-1.5 px-3 py-2 border-b shrink-0" style={{ borderColor: "#2a2f38", background: "#1b2330" }}>
@@ -3411,7 +3752,7 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
             {tr("kc.port")}<input value={port} onChange={(e) => setPort(e.target.value)} disabled={connected} className="w-16 h-8 px-2 rounded" style={{ ...mono, background: "#232833", border: "1px solid #333a46", color: "#e6e9ee" }} />
           </label>
           {insecure && <span className="text-xs px-2 py-0.5 rounded" style={{ background: "rgba(220,60,60,.18)", color: "#f28b8b", border: "1px solid #7a3535" }} title={tr("kc.httpsTip")}>{tr("kc.https")}</span>}
-          <button onClick={scanSubnet} disabled={connected} className="h-8 px-3 rounded text-xs font-medium disabled:opacity-40" style={{ background: scanning ? "#7a4a1f" : "#2f6b4f", color: "#fff" }}>{scanning ? (tr("kc.stop") + (scan.retry ? tr("kc.recheck", { n: scan.retry }) : scan.done + "/" + scan.total)) : tr("kc.search")}</button>
+          <button data-testid="kc-search" onClick={scanSubnet} disabled={connected} className="h-9 px-4 rounded text-sm font-bold disabled:opacity-40" style={scanning ? { background: "#7a4a1f", color: "#fff", border: "1px solid #7a4a1f" } : nextAct === "search" ? KC_NEXT : KC_IDLE}>{scanning ? (tr("kc.stop") + (scan.retry ? tr("kc.recheck", { n: scan.retry }) : scan.done + "/" + scan.total)) : tr("kc.search")}</button>
           <div className="flex-1" />
           {debug && (<>
           <label className="flex items-center gap-1.5 text-xs" style={{ color: "#aab1bd" }}>
@@ -3426,7 +3767,7 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
           </>)}
           <span data-testid="kc-wsstate" className="text-xs" style={{ color: connected ? "#7ee0a8" : "#8b93a1" }}>{tr("kc.state")}{tr("kc.ws." + wsState)}{ready ? " / READY✓" : ""}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {found.length === 0 && (
             <span className="flex items-center gap-1 text-xs" style={{ color: "#8b93a1" }}>
               {scanning ? tr("kc.searching") : tr("kc.notFound")}{tr("kc.manual")}<input value={wsUrl} onChange={(e) => setWsUrl(e.target.value)} disabled={connected} className="h-7 px-2 rounded" style={{ width: 200, ...mono, background: "#232833", border: "1px solid #333a46", color: "#e6e9ee" }} />
@@ -3436,10 +3777,12 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
           {found.map((d) => {
             const key = d.ip + ":" + d.port, isSel = selected === key;
             return (
-              <button key={key} onClick={() => (isSel && connected ? null : connectTo(d.ip, d.port))} disabled={connected && !isSel}
-                className="h-8 px-3 rounded text-xs font-medium disabled:opacity-40" title={d.name + " (" + key + ")"}
-                style={isSel && connected ? { background: "#2f6b4f", color: "#fff", border: "1px solid #3f8b63" } : { background: "#232833", color: "#d7dbe2", border: "1px solid #333a46" }}>
-                {isSel && connected ? tr("kc.connectedTo") : ""}{d.name} <span style={{ opacity: 0.7 }}>({key})</span>
+              /* 見つかった M5キャリコン (rev.76): 押しやすいように大きくし、名前の下に IP:ポートを出す。次に押すボタンならオレンジ */
+              <button key={key} data-testid="kc-dev" onClick={() => (isSel && connected ? null : connectTo(d.ip, d.port))} disabled={connected && !isSel}
+                className="flex flex-col justify-center px-4 rounded text-sm font-bold disabled:opacity-40" title={d.name + " (" + key + ")"}
+                style={{ minHeight: 52, minWidth: 180, textAlign: "left", ...(isSel && connected ? { background: "#2f6b4f", color: "#fff", border: "1px solid #3f8b63" } : nextAct === "pick" ? KC_NEXT : KC_IDLE) }}>
+                <span style={{ fontSize: 16, lineHeight: 1.25 }}>{isSel && connected ? tr("kc.connectedTo") : ""}{d.name}</span>
+                <span style={{ fontSize: 11, fontWeight: 400, opacity: 0.8, fontFamily: "ui-monospace, monospace" }}>{key}</span>
               </button>
             );
           })}
@@ -3477,10 +3820,10 @@ function KnitControl({ doc, onClose, onRunningChange, lastConn, onConnInfo, onDe
             : running ? tr("kc.calTip.running")
             : tr("kc.calTip")}
           className="h-9 px-4 rounded text-sm font-bold disabled:opacity-40"
-          style={calCapable && kcCalOk(cst) ? { background: "#333a46", color: "#d7dbe2", border: "1px solid #444c5c" } : { background: "#f5a623", color: "#1d1d1d" }}>
+          style={nextAct === "calib" ? KC_NEXT : KC_IDLE}>
           {calBusy ? tr("kc.calBusy") : calCapable && kcCalOk(cst) ? tr("kc.calDone") : tr("kc.calBtn")}
         </button>
-        <button data-testid="kc-start" onClick={toggleRun} disabled={(over && !running) || (!running && !!startWhy)} title={!running && startWhy ? startWhy : undefined} className="h-9 px-5 rounded text-sm font-bold disabled:opacity-40" style={{ background: running ? "#dc4b4b" : "#2fa968", color: "#fff" }}>
+        <button data-testid="kc-start" onClick={toggleRun} disabled={(over && !running) || (!running && !!startWhy)} title={!running && startWhy ? startWhy : undefined} className="h-9 px-5 rounded text-sm font-bold disabled:opacity-40" style={running ? { background: "#dc4b4b", color: "#fff", border: "1px solid #dc4b4b" } : nextAct === "start" ? KC_NEXT : KC_IDLE}>
           {running ? tr("kc.stopBtn") : tr("kc.startBtn")}
         </button>
         <button onClick={() => stepStart(true)} disabled={running} title={tr("kc.stepFwd", { d: tr(dir === 0 ? "kc.rowPlus" : "kc.rowMinus"), u: tr(passN > 1 ? "kc.stepPass" : "kc.stepRow") })} className="h-11 w-12 flex items-center justify-center rounded text-2xl font-bold disabled:opacity-40" style={{ background: "#232833", color: "#d7dbe2", border: "1px solid #333a46" }}>{dir === 0 ? "▲" : "▼"}</button>
@@ -3777,6 +4120,18 @@ export default function KnitPatternMaker() {
   /* パターン集に結びついたメモ。ファイル名と同じ扱いで、読み込むと入り、保存するとその内容になる。 */
   const [libMemo, setLibMemo] = useState("");
   useEffect(() => { if (!library.length) { setLibName(""); setLibMemo(""); } }, [library.length]);
+  /* パターン集の検索語(タグ・番号。rev.77)。パターン集ウィンドウ(PC・スマホ)の上部で入力し、一覧を絞り込む。
+     窓を閉じても残し、パターン集が空になったら消す */
+  /* libQuery は検索に使っている語(「検索」ボタン・Enter・タグの札で決まる)、libDraft は検索欄に打っている語。
+     打っただけでは絞り込まない。libFuzzy はあいまい検索(既定はオン) */
+  const [libQuery, setLibQuery] = useState("");
+  const [libDraft, setLibDraft] = useState("");
+  const [libFuzzy, setLibFuzzy] = useState(true);
+  useEffect(() => { if (!library.length) { setLibQuery(""); setLibDraft(""); } }, [library.length]);
+  const [tagBox, setTagBox] = useState(null);     // タグ編集ダイアログ { i, entry, text }
+  const tagInputRef = useRef(null);
+  const [bulkBox, setBulkBox] = useState(null);   // まとめてタグ ダイアログ { ids, refs, text, mode, q }
+  const bulkInputRef = useRef(null);
   const [saveBox, setSaveBox] = useState(null);   // 保存名ダイアログ { name, error }
   const saveNameRef = useRef(null);
   /* パターン集ピッカー(フローティングウィンドウ) */
@@ -5267,6 +5622,116 @@ export default function KnitPatternMaker() {
       }
     );
   };
+  /* ---- タグと検索(rev.77) ---- */
+  /* パターン集で使っているタグの一覧(付いている件数の多い順、同数は名前順)。表記は最初に出てきたもの */
+  const libTags = useMemo(() => {
+    const m = new Map();
+    for (const e of library) for (const t of e.tags || []) {
+      const k = tagKey(t), c = m.get(k);
+      if (c) c.n++; else m.set(k, { t, k, n: 1 });
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+  }, [library]);
+  const libTerms = useMemo(() => libParseQuery(libQuery), [libQuery]);
+  /* 一覧に出す位置(検索語が無ければ全件)と、あいまい一致でだけ合った位置 */
+  const libRes = useMemo(() => libSearch(library, srName, libTerms, libFuzzy), [library, libTerms, libFuzzy]);
+  const libShown = libRes.hits;
+  /* 検索欄の語がまだ検索に使われていない(「検索」ボタンに色を付ける) */
+  const libPending = libDraft.normalize("NFKC").trim().replace(/\s+/g, " ") !== libQuery.normalize("NFKC").trim().replace(/\s+/g, " ");
+  const runLibSearch = () => setLibQuery(libDraft.trim());
+  const clearLibSearch = () => { setLibQuery(""); setLibDraft(""); };
+  /* 検索語にそのタグ(#タグ)が入っているか */
+  const tagInQuery = (t) => { const k = tagKey(t); return libTerms.some((x) => x.exact && x.k === k); };
+  /* タグの札を押したとき: 検索語に「#タグ」を足す。すでに入っていれば外す */
+  const toggleTagFilter = (t) => {
+    const k = tagKey(t);
+    const words = String(libQuery).normalize("NFKC").split(/\s+/).filter(Boolean);
+    const rest = words.filter((w) => !(w[0] === "#" && tagKey(w.replace(/^#+/, "")) === k));
+    const q = (rest.length !== words.length ? rest : [...words, "#" + t]).join(" ");
+    setLibQuery(q); setLibDraft(q);              // 札はすぐに検索する
+  };
+  /* まとめてタグ(rev.77)。開いた時点で一覧に出ているパターンを対象にし、閉じるまでに入れ替わったものには書き込まない */
+  const openBulkTags = () => {
+    if (!libShown.length) return;
+    setBulkBox({ ids: libShown.slice(), refs: libShown.map((i) => library[i]), text: "", to: "", mode: "add", q: libQuery, edit: null });
+  };
+  const bulkBoxOpen = !!bulkBox;
+  useEffect(() => {
+    const el = bulkInputRef.current;
+    if (!bulkBoxOpen || !el) return;
+    el.focus();
+    const onKey = (e) => { if (e.key === "Escape") setBulkBox(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [bulkBoxOpen]);
+  const addTagToBulk = (t) => setBulkBox((b) => {
+    if (!b || libNormTags(b.text).some((x) => tagKey(x) === tagKey(t))) return b;
+    return { ...b, text: (b.text.replace(/\s+$/, "") + " #" + t).replace(/^\s+/, "") };
+  });
+  const confirmBulkTags = () => {
+    if (!bulkBox) return;
+    const tags = libNormTags(bulkBox.text), mode = bulkBox.mode, to = libNormTags(bulkBox.to || "");
+    if (!tags.length || (mode === "rename" && !to.length)) return;
+    const target = new Map(bulkBox.ids.map((i, k) => [i, bulkBox.refs[k]]));
+    setBulkBox(null);
+    let changed = 0, short = 0;
+    const next = library.map((e, i) => {
+      if (target.get(i) !== e) return e;          // 開いている間に入れ替わった(通常は起きない)
+      const r = bulkTags(e.tags, tags, mode, to);
+      if (r.short) short++;
+      if (!r.changed) return e;
+      changed++;
+      const ne = { ...e };
+      if (r.tags.length) ne.tags = r.tags; else delete ne.tags;
+      return ne;
+    });
+    const list = tags.map((t) => "#" + t).join(" ");
+    if (!changed) { say(tr("say.bulkNone") + (short ? tr("say.bulkShort", { s: short, max: LIB_TAG_MAX }) : "")); return; }
+    setLibrary(next);
+    setLibDirty(true);                           // 保存を促す
+    const sh = short ? tr("say.bulkShort", { s: short, max: LIB_TAG_MAX }) : "";
+    say(mode === "remove" ? tr("say.bulkRemove", { c: changed, tags: list })
+      : mode === "rename" ? tr("say.bulkRename", { c: changed, tags: list, to: to.map((t) => "#" + t).join(" "), short: sh })
+      : tr("say.bulkAdd", { c: changed, tags: list, short: sh }), 3600);
+  };
+  /* タグ編集ダイアログ。開いたときのエントリを覚えておき、閉じるまでにパターン集が変わっていたら書き込まない */
+  const openTagEdit = (i) => {
+    const e = library[i];
+    if (!e) return;
+    setTagBox({ i, entry: e, text: (e.tags || []).map((t) => "#" + t).join(" ") });
+  };
+  const tagBoxOpen = !!tagBox;
+  useEffect(() => {
+    const el = tagInputRef.current;
+    if (!tagBoxOpen || !el) return;
+    el.focus();
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* 選択できない環境では何もしない */ }
+    const onKey = (e) => { if (e.key === "Escape") setTagBox(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tagBoxOpen]);
+  /* 使っているタグを押したとき: 入力欄の末尾に足す(すでにあれば何もしない) */
+  const addTagToBox = (t) => setTagBox((b) => {
+    if (!b || libNormTags(b.text).some((x) => tagKey(x) === tagKey(t))) return b;
+    return { ...b, text: (b.text.replace(/\s+$/, "") + " #" + t).replace(/^\s+/, "") };
+  });
+  const confirmTagEdit = () => {
+    if (!tagBox) return;
+    const { i, entry } = tagBox, tags = libNormTags(tagBox.text);
+    setTagBox(null);
+    if (library[i] !== entry) return;            // 開いている間に変わった(通常は起きない)
+    const before = entry.tags || [];
+    if (before.length === tags.length && before.every((t, k) => t === tags[k])) return;   // 変わっていない
+    setLibrary((l) => l.map((e, j) => {
+      if (j !== i) return e;
+      const ne = { ...e };
+      if (tags.length) ne.tags = tags; else delete ne.tags;
+      return ne;
+    }));
+    setLibDirty(true);                           // 保存を促す
+    const name = srName(i);
+    say(tags.length ? tr("say.tagsSet", { name, tags: tags.map((t) => "#" + t).join(" ") }) : tr("say.tagsCleared", { name }));
+  };
   /* 現在のパターンをパターン集エントリへ変換する。表現は常に grid + palette。
      colors は地色を除いた色数 c で、パス数(色数フィールド)は passCount(c)。 */
   const docEntry = () => {
@@ -5529,7 +5994,8 @@ export default function KnitPatternMaker() {
     setLibName(name);
     setLibMemo(memo);
     setLibDirty(false);
-    say(tr("say.libSaved", { n: list.length, name, memo: memo ? tr("say.withMemo") : "", tidy: tidied ? tr("say.libSavedTidy") : "" }));
+    const tagged = list.reduce((a, e) => a + (e.tags && e.tags.length ? 1 : 0), 0);
+    say(tr("say.libSaved", { n: list.length, name, memo: (memo ? tr("say.withMemo") : "") + (tagged ? tr("say.withTags", { n: tagged }) : ""), tidy: tidied ? tr("say.libSavedTidy") : "" }));
   };
   /* 読み込み結果の要確認事項 */
   const libIssues = (res) => {
@@ -5566,7 +6032,9 @@ export default function KnitPatternMaker() {
     }
     const issues = libIssues(res);
     const note = tr(issues.length ? "lib.noteCheck" : "lib.noteOk");
-    const head = tr("lib.head", { file: fileName, v: res.version, by: res.app ? tr("err.savedBy", { app: res.app }) : "", n, memo: res.memo ? tr("say.withMemo") : "",
+    const tagged = res.entries.reduce((a, e) => a + (e.tags ? 1 : 0), 0);
+    const head = tr("lib.head", { file: fileName, v: res.version, by: res.app ? tr("err.savedBy", { app: res.app }) : "", n,
+        memo: (res.memo ? tr("say.withMemo") : "") + (tagged ? tr("say.withTags", { n: tagged }) : ""),
         rest: issues.length ? "\n" + issues.map((t) => tr("issue.mark") + t).join("\n") : tr("lib.noteOk") })
       + (n > MAX_LIB ? tr("lib.headOver", { max: MAX_LIB, n: n - MAX_LIB }) : "");
     if (!library.length) {
@@ -5603,7 +6071,9 @@ export default function KnitPatternMaker() {
       const res = parseUBox(reader.result);
       if (!res.magic) { say(tr("say.notUbox")); return; }
       if (!res.entries.length) { say(tr("say.uboxEmpty")); return; }
-      openImportedEntries(res.entries, tr("src.ubox"));
+      /* 収録パターンすべてに、カードのファイル名をタグとして付ける(rev.78) */
+      const tag = fileNameTag(f.name);
+      openImportedEntries(res.entries.map((x) => withFileTag(x, tag)), tr("src.ubox"));
       const mc = res.entries.find((x) => x.colors > 1);
       if (res.entries.length === 1 && mc) setTimeout(() => say(tr("say.loadedMulti", { n: mc.colors, r: mc.r })), 2200);
       if (res.truncated) setTimeout(() => say(tr("say.truncated")), 2700);
@@ -5635,7 +6105,8 @@ export default function KnitPatternMaker() {
       const reader = new FileReader();
       reader.onload = () => {
         const res = parsePC10(reader.result);
-        if (!res.magic || !res.entry) bad++; else { got[i] = res.entry; if (res.entry.truncated) cut = true; }
+        /* 各パターンに、その .DAT のファイル名(SR00012 など)をタグとして付ける(rev.78) */
+        if (!res.magic || !res.entry) bad++; else { got[i] = withFileTag(res.entry, fileNameTag(f.name)); if (res.entry.truncated) cut = true; }
         if (++done === files.length) finish();
       };
       reader.onerror = () => { bad++; if (++done === files.length) finish(); };
@@ -6013,15 +6484,116 @@ export default function KnitPatternMaker() {
       )}
     </div>
   ) : null;
-  /* パターン集ピッカーの中身(サムネイル一覧)。デスクトップの窓とモバイルのモーダルで共用 */
-  const pickerBody = (
+  /* タグの札(パターン集ウィンドウ・タグ編集ダイアログで共用)。on は検索語・入力に入っている印 */
+  const tagChip = (t, on, onClick, title, n, disabled) => (
+    <button key={tagKey(t)} onClick={onClick} disabled={disabled} title={title}
+      className="px-1.5 rounded whitespace-nowrap disabled:opacity-40"
+      style={{ fontSize: 11, lineHeight: "18px", background: on ? "#f5a623" : "#2f3542", color: on ? "#20242c" : "#c8cdd6", border: "1px solid " + (on ? "#f5a623" : "#3a4150") }}>
+      #{t}{n != null && <span style={{ opacity: 0.6, marginLeft: 3 }}>{n}</span>}
+    </button>
+  );
+  /* ダイアログで入力したタグの札(タグ編集・まとめてタグで共用。rev.77)。札を押すとその場で名前を変える欄になり
+     (Enter・欄の外を押すと決定、Esc でやめる。空にすると外す)、× でそのタグを外す。
+     どの操作もダイアログの入力欄の文字列(box.text)を書き換える。setBox は setTagBox か setBulkBox */
+  const chipOps = (setBox) => ({
+    remove: (k) => setBox((b) => { const ts = libNormTags(b.text); ts.splice(k, 1); return { ...b, text: ts.map((t) => "#" + t).join(" "), edit: null }; }),
+    begin: (k, t) => setBox((b) => ({ ...b, edit: { k, v: t } })),
+    change: (v) => setBox((b) => (b.edit ? { ...b, edit: { ...b.edit, v: v.slice(0, 60) } } : b)),
+    cancel: () => setBox((b) => ({ ...b, edit: null })),
+    commit: () => setBox((b) => {
+      if (!b || !b.edit) return b;                 // Enter のあとの blur などで2回来ても1回だけ
+      const ts = libNormTags(b.text);
+      ts.splice(b.edit.k, 1, ...libNormTags(b.edit.v));
+      return { ...b, text: libNormTags(ts).map((t) => "#" + t).join(" "), edit: null };
+    }),
+    clear: () => setBox((b) => ({ ...b, text: "", edit: null })),
+  });
+  const tagEditChips = (box, setBox, tags) => {
+    const op = chipOps(setBox), ed = box.edit;
+    if (!tags.length) return <span className="text-xs" style={{ color: "#77808f" }}>{tr("tag.none")}</span>;
+    return tags.map((t, k) => (ed && ed.k === k ? (
+      <input key={"edit-" + k} autoFocus value={ed.v} spellCheck={false} aria-label={tr("tag.renameTip")}
+        onChange={(ev) => op.change(ev.target.value)}
+        onKeyDown={(ev) => {
+          if (ev.key === "Enter" && !ev.nativeEvent.isComposing && ev.keyCode !== 229) { ev.preventDefault(); ev.stopPropagation(); op.commit(); }
+          else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); op.cancel(); }
+        }}
+        onBlur={op.commit}
+        style={{ width: Math.max(4, Array.from(ed.v).length + 2) + "em", maxWidth: "100%", height: 22, padding: "0 6px", borderRadius: 4,
+          background: "#1f242c", border: "1px solid #f5a623", color: "#e6e9ee", fontSize: isNarrow ? 16 : 12, outline: "none" }} />
+    ) : (
+      <span key={tagKey(t)} className="flex items-center rounded overflow-hidden" style={{ background: "#f5a623", color: "#20242c", fontSize: 11, lineHeight: "20px" }}>
+        <button onClick={() => op.begin(k, t)} className="px-1.5 whitespace-nowrap" title={tr("tag.renameTip")}>#{t}</button>
+        <button onClick={() => op.remove(k)} className="px-1 flex items-center" style={{ height: 20, borderLeft: "1px solid rgba(0,0,0,.25)" }}
+          title={tr("tag.removeTip", { t })} aria-label={tr("tag.removeTip", { t })}><X size={11} /></button>
+      </span>
+    )));
+  };
+  /* パターン集ウィンドウの検索欄とタグの一覧(rev.77)。パターン集が空なら出さない */
+  const pickerSearch = library.length > 0 ? (
+    <div className="shrink-0 px-2 pt-2" style={{ borderBottom: "1px solid #2a2f38", paddingBottom: 6 }}>
+      {/* 1行目: 検索欄と「検索」ボタン。打っただけでは絞り込まず、ボタンか Enter で検索する */}
+      <div className="flex items-center gap-1">
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 h-8 px-2 rounded" style={{ background: "#1f242c", border: "1px solid " + (libTerms.length ? "#f5a623" : "#3a4150") }} title={tr("lib.searchTip")}>
+          <input type="text" enterKeyHint="search" value={libDraft} spellCheck={false} placeholder={tr("lib.searchPh")} aria-label={tr("lib.searchPh")}
+            onChange={(ev) => setLibDraft(ev.target.value.slice(0, 200))}
+            onKeyDown={(ev) => {
+              if (ev.key === "Enter" && !ev.nativeEvent.isComposing && ev.keyCode !== 229) { ev.preventDefault(); runLibSearch(); }
+              else if (ev.key === "Escape" && (libDraft || libQuery)) { ev.preventDefault(); clearLibSearch(); }
+            }}
+            className="flex-1 min-w-0"
+            style={{ background: "transparent", border: "none", outline: "none", color: "#e6e9ee", fontSize: isNarrow ? 16 : 12 }} />
+          {(libDraft || libQuery) && (
+            <button onClick={clearLibSearch} className="p-0.5 rounded hover:bg-slate-600" style={{ color: "#9aa2b0" }} title={tr("lib.searchClear")}><X size={12} /></button>
+          )}
+        </div>
+        <button onClick={runLibSearch} title={tr("lib.searchRunTip")} aria-label={tr("lib.searchRun")}
+          className="h-8 px-2 rounded flex items-center gap-1 text-xs font-medium shrink-0"
+          style={libPending ? { background: "#f5a623", color: "#20242c" } : { background: "#333a46", color: "#c8cdd6" }}>
+          <Search size={14} />{tr("lib.searchRun")}
+        </button>
+      </div>
+      {/* 2行目: あいまい検索の切り替え・件数・表示中のパターンにまとめてタグ */}
+      <div className="flex items-center gap-2 mt-1.5 text-xs" style={{ color: "#9aa2b0" }}>
+        <label className="flex items-center gap-1 shrink-0" title={tr("lib.fuzzyTip")} style={{ cursor: "pointer" }}>
+          <input type="checkbox" checked={libFuzzy} onChange={(ev) => setLibFuzzy(ev.target.checked)} style={{ accentColor: "#f5a623" }} />
+          {tr("lib.fuzzy")}
+        </label>
+        {libTerms.length > 0 && (
+          <span className="tabular-nums truncate" style={{ color: libShown.length ? "#f5a623" : "#f87171" }}>
+            {tr("lib.hitN", { h: libShown.length, n: library.length })}{libRes.fuzzy.size > 0 && tr("lib.hitFuzzy", { n: libRes.fuzzy.size })}
+          </span>
+        )}
+        <div className="flex-1" />
+        <button onClick={openBulkTags} disabled={!libShown.length}
+          className="h-6 px-2 rounded flex items-center gap-1 shrink-0 hover:bg-slate-600 disabled:opacity-40"
+          style={{ color: "#c8cdd6", border: "1px solid #4a5262" }} title={tr("lib.bulkTip", { n: libShown.length })}>
+          <Tag size={11} />{tr("lib.bulkBtn", { n: libShown.length })}
+        </button>
+      </div>
+      {libTags.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-1.5 overflow-y-auto" style={{ maxHeight: 44, overscrollBehavior: "contain" }} title={tr("lib.allTagsTip")}>
+          {libTags.map((x) => tagChip(x.t, tagInQuery(x.t), () => toggleTagFilter(x.t), tr("lib.tagFilterTip"), x.n))}
+        </div>
+      )}
+    </div>
+  ) : null;
+  /* パターン集ピッカーの中身(サムネイル一覧)。デスクトップの窓とモバイルのモーダルで共用。
+     検索語があれば合うものだけを出す(番号・削除などは元の位置 i のまま) */
+  const pickerBody = (<>
+    {pickerSearch}
     <div className="flex-1 min-h-0 overflow-auto p-2" style={{ display: "grid", gap: 8, alignContent: "start" }}>
       {library.length === 0 ? (
         <div className="text-xs text-center px-4 py-8" style={{ color: "#77808f", lineHeight: 1.7 }}>
           {tr("lib.empty1")}<br />{tr("lib.empty2")}
         </div>
+      ) : libShown.length === 0 ? (
+        <div className="text-xs text-center px-4 py-8" style={{ color: "#77808f", lineHeight: 1.7 }}>
+          {tr("lib.noHit")}
+        </div>
       ) : (
-        library.map((e, i) => {
+        libShown.map((i) => {
+          const e = library[i];
           const isNew = pickerNew && i >= pickerNew.from && i < pickerNew.to;
           return (
             <div key={i} className="flex items-center gap-2 p-2 rounded" style={{ background: "#232833", border: isNew ? "1px solid #f5a623" : "1px solid #333a46" }}>
@@ -6029,8 +6601,17 @@ export default function KnitPatternMaker() {
                 <SRThumb entry={e} max={76} />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium truncate" style={{ color: "#e6e9ee" }}>{srName(i)}{isNew && <span style={{ color: "#f5a623" }}>{tr("lib.new")}</span>}</div>
+                <div className="text-xs font-medium truncate" style={{ color: "#e6e9ee" }}>{srName(i)}{isNew && <span style={{ color: "#f5a623" }}>{tr("lib.new")}</span>}
+                  {libRes.fuzzy.has(i) && <span title={tr("lib.fuzzyHitTip")} style={{ color: "#8b93a1", fontWeight: 400, marginLeft: 6 }}>≈ {tr("lib.fuzzyHit")}</span>}</div>
                 <div className="text-xs mt-0.5" style={{ color: "#8a92a0" }}>{tr("fmt.size", { s: e.s, r: e.r })}</div>
+                {/* タグ(押すとそのタグで絞り込む)と編集ボタン。タグは図案ではないので転送中・編集モードでも編集できる */}
+                <div className="flex flex-wrap items-center gap-1 mt-1">
+                  {(e.tags || []).map((t) => tagChip(t, tagInQuery(t), () => toggleTagFilter(t), tr("lib.tagFilterTip")))}
+                  <button onClick={() => openTagEdit(i)} className="px-1.5 rounded flex items-center gap-1 hover:bg-slate-600"
+                    style={{ fontSize: 11, lineHeight: "18px", color: "#9aa2b0", border: "1px dashed #4a5262" }} title={tr("lib.tagEditTip")}>
+                    <Tag size={11} />{!(e.tags && e.tags.length) && tr("lib.tagAdd")}
+                  </button>
+                </div>
               </div>
               <div className="flex flex-col gap-1 shrink-0">
                 {/* 編集モードでは「読込」を「コピー」にし(図案の上に配置して貼る)、DAT と削除は使えなくする */}
@@ -6062,7 +6643,7 @@ export default function KnitPatternMaker() {
         })
       )}
     </div>
-  );
+  </>);
 
   const editPane = (
     <div ref={gridPaneRef} className="flex-1 flex flex-col min-w-0 min-h-0 relative">
@@ -6470,7 +7051,15 @@ export default function KnitPatternMaker() {
               {library.length > 0 && <div className="mx-3 my-1" style={{ borderTop: "1px solid #2a2f38" }} />}
               {library.map((e, i) => (
                 <div key={i} className="flex items-center gap-1 px-3 py-1">
-                  <span className="text-xs flex-1" style={{ color: "#d7dbe2" }}>{srName(i)}  {e.s}×{e.r}{e.colors > 1 ? tr("menu.entryColors", { n: e.colors }) : ""}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs truncate" style={{ color: "#d7dbe2" }}>{srName(i)}  {e.s}×{e.r}{e.colors > 1 ? tr("menu.entryColors", { n: e.colors }) : ""}</div>
+                    {/* タグ(rev.77)。メニューでは押しても絞り込まない(見るだけ) */}
+                    {e.tags && (
+                      <div className="flex flex-wrap gap-1 mt-0.5">
+                        {e.tags.map((t) => <span key={tagKey(t)} className="px-1.5 rounded whitespace-nowrap" style={{ fontSize: 10, lineHeight: "16px", background: "#2f3542", color: "#c8cdd6", border: "1px solid #3a4150" }}>#{t}</span>)}
+                      </div>
+                    )}
+                  </div>
                   <button disabled={knitBusy} onClick={() => { if (editMode) copyEntryToGhost(e, srName(i)); else loadEntry(e, srName(i)); setMenuOpen(false); }} className="h-7 px-2 rounded text-xs disabled:opacity-40" style={{ background: "#333a46", color: "#c8cdd6" }}
                     title={editMode ? tr("lib.copyTip") : tr("lib.openTip")}>{editMode ? tr("ui.copy") : tr("lib.open")}</button>
                   <button disabled={editMode} onClick={() => exportPC10Single(e)} className="h-7 px-2 rounded text-xs disabled:opacity-40" style={{ background: "#333a46", color: "#c8cdd6" }} title={editMode ? tr("lib.noEdit") : tr("lib.datTip")}>DAT</button>
@@ -6598,6 +7187,130 @@ export default function KnitPatternMaker() {
           </div>
         </div>
       )}
+      {/* まとめてタグ ダイアログ(rev.77)。開いた時点で一覧に出ているパターンに、タグを付ける・外す。
+           Enter で実行(かな漢字変換中の Enter は除く)、Esc・キャンセルで閉じる */}
+      {bulkBox && (() => {
+        const mode = bulkBox.mode, rm = mode === "remove", rn = mode === "rename";
+        const tags = libNormTags(bulkBox.text), rawN = tagCountRaw(bulkBox.text), to = libNormTags(bulkBox.to || "");
+        const has = (k) => tags.some((t) => tagKey(t) === k);
+        let changed = 0, short = 0;
+        if (tags.length && (!rn || to.length)) for (const e of bulkBox.refs) { const r = bulkTags(e.tags, tags, mode, to); if (r.changed) changed++; if (r.short) short++; }
+        /* 外す・置き換えるときの候補は、対象のパターンに付いているタグ(対象の中の件数つき) */
+        const cand = rm || rn ? (() => {
+          const m = new Map();
+          for (const e of bulkBox.refs) for (const t of e.tags || []) { const k = tagKey(t), c = m.get(k); if (c) c.n++; else m.set(k, { t, k, n: 1 }); }
+          return [...m.values()].sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+        })() : libTags;
+        const n = bulkBox.ids.length;
+        const segBtn = (on) => (on ? { background: "#f5a623", color: "#20242c" } : { background: "#333a46", color: "#c8cdd6" });
+        const setMode = (m) => setBulkBox((b) => ({ ...b, mode: m, edit: null }));
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(10,12,16,0.6)" }}>
+            <div className="rounded-lg shadow-xl p-4 mx-4 w-full overflow-y-auto" style={{ background: "#262b34", border: "1px solid #3a4150", maxWidth: 420, maxHeight: "92vh" }}>
+              <p className="text-sm font-medium flex items-center gap-1.5" style={{ color: "#e6e9ee" }}><Tag size={15} /> {tr("bulk.title", { n })}</p>
+              <p className="text-xs mt-1" style={{ color: "#8a92a0", lineHeight: 1.6 }}>
+                {bulkBox.q ? tr("bulk.scopeQ", { q: bulkBox.q, n }) : tr("bulk.scopeAll", { n })}
+                {n > 1 ? tr("bulk.range", { a: srName(bulkBox.ids[0]), b: srName(bulkBox.ids[n - 1]) }) : tr("bulk.one", { a: srName(bulkBox.ids[0]) })}
+              </p>
+              <div className="flex gap-1 mt-3">
+                <button onClick={() => setMode("add")} className="h-8 px-3 rounded text-xs font-medium" style={segBtn(mode === "add")}>{tr("bulk.add")}</button>
+                <button onClick={() => setMode("remove")} className="h-8 px-3 rounded text-xs font-medium" style={segBtn(rm)}>{tr("bulk.remove")}</button>
+                <button onClick={() => setMode("rename")} className="h-8 px-3 rounded text-xs font-medium" style={segBtn(rn)}>{tr("bulk.rename")}</button>
+              </div>
+              <label className="block text-xs mt-3 mb-1" style={{ color: "#9aa2b0" }} htmlFor="lib-bulk-input">{tr(rm ? "bulk.labelRemove" : rn ? "bulk.labelFrom" : "bulk.labelAdd")}</label>
+              <input
+                id="lib-bulk-input" ref={bulkInputRef} type="text" value={bulkBox.text} spellCheck={false} placeholder={tr("tag.ph")}
+                onChange={(ev) => { const v = ev.target.value.slice(0, 600); setBulkBox((b) => ({ ...b, text: v, edit: null })); }}
+                onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing && ev.keyCode !== 229) { ev.preventDefault(); if (changed) confirmBulkTags(); } }}
+                className="w-full h-9 px-2 rounded"
+                style={{ background: "#1f242c", border: "1px solid #3a4150", color: "#e6e9ee", fontSize: isNarrow ? 16 : 14 }}
+              />
+              <div className="flex flex-wrap gap-1 mt-2">{tagEditChips(bulkBox, setBulkBox, tags)}</div>
+              {rawN > LIB_TAG_MAX && <p className="text-xs mt-1" style={{ color: "#f5a623" }}>{tr("tag.over", { max: LIB_TAG_MAX, n: rawN - LIB_TAG_MAX })}</p>}
+              {rn && (<>
+                <label className="block text-xs mt-3 mb-1" style={{ color: "#9aa2b0" }} htmlFor="lib-bulk-to">{tr("bulk.labelTo")}</label>
+                <input
+                  id="lib-bulk-to" type="text" value={bulkBox.to || ""} spellCheck={false} placeholder={tr("bulk.toPh")}
+                  onChange={(ev) => { const v = ev.target.value.slice(0, 200); setBulkBox((b) => ({ ...b, to: v })); }}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing && ev.keyCode !== 229) { ev.preventDefault(); if (changed) confirmBulkTags(); } }}
+                  className="w-full h-9 px-2 rounded"
+                  style={{ background: "#1f242c", border: "1px solid #3a4150", color: "#e6e9ee", fontSize: isNarrow ? 16 : 14 }}
+                />
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {to.length ? to.map((t) => tagChip(t, true, undefined, undefined)) : <span className="text-xs" style={{ color: "#77808f" }}>{tr("tag.none")}</span>}
+                </div>
+              </>)}
+              {tags.length > 0 && (!rn || to.length > 0) && (
+                <p className="text-xs mt-2" style={{ color: changed ? "#7ee0a8" : "#c99a5b", lineHeight: 1.6 }}>
+                  {changed ? tr(rm ? "bulk.effRemove" : rn ? "bulk.effRename" : "bulk.effAdd", { c: changed, n }) : tr("bulk.effNone")}
+                  {!rm && short > 0 && <span style={{ color: "#f5a623" }}>{tr("bulk.effShort", { s: short, max: LIB_TAG_MAX })}</span>}
+                </p>
+              )}
+              {cand.length > 0 && (<>
+                <div className="text-xs mt-3 mb-1" style={{ color: "#9aa2b0" }}>{tr(rm || rn ? "bulk.usedRemove" : "tag.used")}</div>
+                <div className="flex flex-wrap gap-1 overflow-y-auto" style={{ maxHeight: 88, overscrollBehavior: "contain" }}>
+                  {cand.map((x) => tagChip(x.t, false, () => { addTagToBulk(x.t); if (bulkInputRef.current) bulkInputRef.current.focus(); },
+                    undefined, x.n, has(x.k) || tags.length >= LIB_TAG_MAX))}
+                </div>
+              </>)}
+              <p className="text-xs mt-3" style={{ color: "#77808f", lineHeight: 1.6 }}>{tr("bulk.help", { max: LIB_TAG_MAX })}</p>
+              <div className="flex justify-end gap-2 mt-3">
+                <button onClick={() => setBulkBox(null)} className="h-9 px-3 rounded-md text-xs" style={{ background: "#333a46", color: "#c8cdd6" }}>{tr("ui.cancel")}</button>
+                <button onClick={confirmBulkTags} disabled={!changed} className="h-9 px-4 rounded-md text-xs font-medium disabled:opacity-40"
+                  style={{ background: rm ? "#c2553f" : "#f5a623", color: rm ? "#fff" : "#1d1d1d" }}>{tr(rm ? "bulk.runRemove" : rn ? "bulk.runRename" : "bulk.runAdd", { c: changed })}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+      {/* タグ編集ダイアログ(rev.77)。Enter で保存(かな漢字変換中の Enter は除く)、Esc・キャンセルで閉じる */}
+      {tagBox && (() => {
+        const e = tagBox.entry, tags = libNormTags(tagBox.text), rawN = tagCountRaw(tagBox.text);
+        const has = (k) => tags.some((t) => tagKey(t) === k);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(10,12,16,0.6)" }}>
+            <div className="rounded-lg shadow-xl p-4 mx-4 w-full overflow-y-auto" style={{ background: "#262b34", border: "1px solid #3a4150", maxWidth: 420, maxHeight: "92vh" }}>
+              <p className="text-sm font-medium flex items-center gap-1.5" style={{ color: "#e6e9ee" }}><Tag size={15} /> {tr("tag.title", { name: srName(tagBox.i) })}</p>
+              <div className="flex items-center gap-2 mt-3">
+                <div className="shrink-0 flex items-center justify-center" style={{ width: 56, height: 56, background: "#151a21", borderRadius: 4, overflow: "hidden" }}>
+                  <SRThumb entry={e} max={52} />
+                </div>
+                <div className="text-xs" style={{ color: "#8a92a0" }}>{tr("fmt.size", { s: e.s, r: e.r })}</div>
+              </div>
+              <label className="block text-xs mt-3 mb-1" style={{ color: "#9aa2b0" }} htmlFor="lib-tag-input">{tr("tag.label")}</label>
+              <input
+                id="lib-tag-input" ref={tagInputRef} type="text" value={tagBox.text} spellCheck={false} placeholder={tr("tag.ph")}
+                onChange={(ev) => { const v = ev.target.value.slice(0, 600); setTagBox((b) => ({ ...b, text: v, edit: null })); }}
+                onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing && ev.keyCode !== 229) { ev.preventDefault(); confirmTagEdit(); } }}
+                className="w-full h-9 px-2 rounded"
+                style={{ background: "#1f242c", border: "1px solid #3a4150", color: "#e6e9ee", fontSize: isNarrow ? 16 : 14 }}
+              />
+              <div className="flex items-end justify-between mt-2 mb-1">
+                <span className="text-xs" style={{ color: "#9aa2b0" }}>{tr("tag.preview")}</span>
+                <span className="flex items-center gap-2">
+                  {tags.length > 0 && <button onClick={chipOps(setTagBox).clear} className="text-xs px-1.5 rounded hover:bg-slate-600" style={{ color: "#f87171" }} title={tr("tag.clearTip")}>{tr("tag.clear")}</button>}
+                  <span className="text-xs tabular-nums" style={{ color: tags.length >= LIB_TAG_MAX ? "#f5a623" : "#77808f" }}>{tags.length} / {LIB_TAG_MAX}</span>
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">{tagEditChips(tagBox, setTagBox, tags)}</div>
+              {tags.length > 0 && <p className="text-xs mt-1" style={{ color: "#77808f" }}>{tr("tag.chipHelp")}</p>}
+              {rawN > LIB_TAG_MAX && <p className="text-xs mt-1" style={{ color: "#f5a623" }}>{tr("tag.over", { max: LIB_TAG_MAX, n: rawN - LIB_TAG_MAX })}</p>}
+              {libTags.length > 0 && (<>
+                <div className="text-xs mt-3 mb-1" style={{ color: "#9aa2b0" }}>{tr("tag.used")}</div>
+                <div className="flex flex-wrap gap-1 overflow-y-auto" style={{ maxHeight: 88, overscrollBehavior: "contain" }}>
+                  {libTags.map((x) => tagChip(x.t, false, () => { addTagToBox(x.t); if (tagInputRef.current) tagInputRef.current.focus(); },
+                    undefined, x.n, has(x.k) || tags.length >= LIB_TAG_MAX))}
+                </div>
+              </>)}
+              <p className="text-xs mt-3" style={{ color: "#77808f", lineHeight: 1.6 }}>{tr("tag.help", { max: LIB_TAG_MAX, len: LIB_TAG_LEN })}</p>
+              <div className="flex justify-end gap-2 mt-3">
+                <button onClick={() => setTagBox(null)} className="h-9 px-3 rounded-md text-xs" style={{ background: "#333a46", color: "#c8cdd6" }}>{tr("ui.cancel")}</button>
+                <button onClick={confirmTagEdit} className="h-9 px-4 rounded-md text-xs font-medium" style={{ background: "#f5a623", color: "#1d1d1d" }}>{tr("ui.save")}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {confirmBox && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(10,12,16,0.6)" }}>
           <div className="rounded-lg shadow-xl p-4 mx-4" style={{ background: "#262b34", border: "1px solid #3a4150", maxWidth: 320 }}>
