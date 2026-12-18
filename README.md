@@ -36,7 +36,7 @@ SR-Pattcon/
 │   ├─ interface_wiring.svg          その配線図
 │   ├─ kicad/                        インタフェース基板（M5Stack モジュール 50 × 50 mm、2 層）の KiCad 一式と発注用ガーバー
 │   ├─ m5_frame/                     インタフェース基板を入れる M5 モジュールフレーム（Core2・CoreS3 用 高さ 12.1 mm、Tab5 用 16.1 mm、3D プリント用 STL・STEP、CadQuery モデル）
-│   └─ tab5_stand/                   M5Stack Tab5 の卓上スタンド（3D プリント用 STL・STEP、CadQuery モデル）
+│   └─ tab5_stand/                   M5Stack Tab5 の卓上スタンド（3D プリント用 STL・STEP、CadQuery モデル。rev.4: 細い柱と斜めの支柱、編み機のなべネジに掛ける鍵穴、ケーブルクランプ）
 ├─ tools/
 │   ├─ SRCarriageSim_viewer.html     シミュレータのシリアル出力を見るビューア
 │   ├─ build_docx.sh                 仕様書の md から Word 版を作る
