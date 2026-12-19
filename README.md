@@ -46,7 +46,8 @@ SR-Pattcon/
 ├─ voice/                            SD カードの /voice にそのまま置く音声ガイド（01〜34.wav）
 │   └─ en/                           英語の音声ガイド（01〜36.wav。/voice/en に置く）
 └─ docs/
-    ├─ SRパタコン_やさしい図解マニュアル_暫定版.pdf   はじめての方向けの図解マニュアル（PDF。app rev.47 のころの内容）
+    ├─ SR-Pattcon_manual_quick_ja.pdf   かんたんマニュアル（イラスト 5 ページ。全体の流れ）
+    ├─ SR-Pattcon_manual_detail_ja.pdf  やさしい図解マニュアル（13 ページ。app rev.76 ／ firmware rev.75 のころの内容）
     ├─ SR-Pattcon_spec.md            詳細仕様書（正本）
     ├─ SR-Pattcon_spec.docx          同じ内容の Word 版（参考）
     ├─ SRCarriageSim_spec.md         シミュレータの仕様書（正本）
@@ -69,6 +70,13 @@ Arduino IDE はスケッチと同じ名前のフォルダを要求するため�
 | シミュレータの仕様書 | 1205（第 13 版） |
 
 ## 使い方
+
+はじめての方は、図解マニュアル（PDF、日本語）をご覧ください。
+
+- [かんたんマニュアル](docs/SR-Pattcon_manual_quick_ja.pdf)（5 ページ）: 画面 → 模様を作る → 保存 → PC10 用に書き出す → 編み機で編む、の流れをイラストで紹介
+- [やさしい図解マニュアル](docs/SR-Pattcon_manual_detail_ja.pdf)（13 ページ）: 画面の見方、選択・配置、パターン集、PC10（SRDS.zip・CF カード）、SRテキストの読み込み、iPad のファイルアプリ、M5キャリコン Tab5・Core2 の操作
+
+マニュアルは app rev.76 ／ M5キャリコン rev.75 のころの内容です。パターン集のタグ検索（rev.77・78）は下の説明をご覧ください。
 
 ### 1. SRパタコン
 
